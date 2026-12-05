@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RUGGED Calculator</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: #080808;
+    color: white;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+}
+
+h1, h2 {
+    color: #ff3333;
+    text-align: center;
+}
+
+.logo {
+    display: block;
+    width: 140px;
+    margin: 20px auto;
+    border-radius: 15px;
+}
+
+.panel {
+    background: #111;
+    border: 1px solid #663333;
+    border-radius: 16px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+label {
+    display: block;
+    color: #bbb;
+    margin: 15px 0 10px;
+}
+
+input {
+    width: 100%;
+    padding: 15px;
+    background: #151515;
+    color: white;
+    border: 1px solid #555;
+    border-radius: 10px;
+    font-size: 18px;
+}
+
+button, .link {
+    display: inline-block;
+    background: #d00000;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 15px;
+    text-decoration: none;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.tabs {
+    display: flex;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.tabs button {
+    flex: 1;
+    background: #252525;
+}
+
+.tabs button.active {
+    background: #d00000;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.stats strong {
+    display: block;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+
+.progress {
+    height: 12px;
+    background: #333;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    background: #ff3333;
+    height: 100%;
+    width: 0;
+}
+
+.result {
+    border: 1px solid #a33333;
+    border-radius: 12px;
+    padding: 15px;
+    margin-top: 20px;
+}
+
+.amount {
+    font-size: clamp(24px, 6vw, 36px);
+    font-weight: bold;
+    color: #ff4444;
+    margin: 20px 0;
+    overflow-wrap: anywhere;
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 18px 0;
+}
+
+.row span:first-child {
+    color: #bbb;
+    flex: 1;
+}
+
+.row span:last-child {
+    text-align: right;
+    max-width: 60%;
+    overflow-wrap: anywhere;
+}
+
+.note {
+    color: #aaa;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.center {
+    text-align: center;
+}
+
+canvas {
+    width: 100%;
+    height: 250px;
+    margin-top: 20px;
+}
+
+footer {
+    text-align: center;
+    color: #aaa;
+    margin: 30px 0;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<img src="logo.png" class="logo" alt="RUGGED">
+
+<h1>RUGGED CALCULATOR</h1>
+
+<h2>TRUST NOBODY.<br>VERIFY EVERYTHING.</h2>
+
+<div class="center">
+<a class="link" href="index.html">
+Home / Главная
+</a>
+</div>
+
+<div class="panel">
+
+<h2>Bonding Curve</h2>
+
+<p class="note">
+Manual simulation / Ручная симуляция.<br>
+Initial snapshot / Исходные данные: 05.12.2026
+</p>
+
+<label>
+Current supply / Текущая эмиссия
+</label>
+
+<input id="supply"
+type="text"
+inputmode="decimal"
+value="149674473.502627971"
+oninput="calculate()">
+
+<div class="stats">
+
+<div>
+Цена / Price
+<strong id="price">0</strong>
+<small>TON / RUGGED</small>
+</div>
+
+<div>
+Резерв / Reserve
+<strong id="reserve">0</strong>
+</div>
+
+</div>
+
+<div class="row">
+<span>Прогресс до листинга / Progress</span>
+<span id="progressText">0%</span>
+</div>
+
+<div class="progress">
+<div class="progress-bar" id="progressBar"></div>
+</div>
+
+<div class="tabs">
+
+<button id="buyTab" class="active"
+onclick="setMode('buy')">
+Покупка / Buy
+</button>
+
+<button id="sellTab"
+onclick="setMode('sell')">
+Продажа / Sell
+</button>
+
+</div>
+
+<label id="amountLabel">
+Сумма покупки / Buy amount (TON)
+</label>
+
+<input id="amount"
+type="text"
+inputmode="decimal"
+value="1"
+oninput="calculate()">
+
+<div class="result">
+
+<div>Расчётное получение / You receive</div>
+
+<div class="amount" id="receive">0</div>
+
+<hr style="border:0;border-top:1px solid #333">
+
+<div class="row">
+<span>Комиссия / Fee</span>
+<span id="fee">0 TON</span>
+</div>
+
+<div class="row">
+<span>Новая цена / New price</span>
+<span id="newPrice">0</span>
+</div>
+
+<div class="row">
+<span>Изменение цены / Price change</span>
+<span id="change">0%</span>
+</div>
+
+<div class="row">
+<span>Неиспользованная сумма / Unused</span>
+<span id="unused">0 TON</span>
+</div>
+
+<div class="row">
+<span>До завершения кривой / Remaining</span>
+<span id="remaining">0 TON</span>
+</div>
+
+<p id="status" class="note"></p>
+
+</div>
+
+<canvas id="chart"></canvas>
+
+<p class="note center">
+Bonding curve price multiplier<br>
+Множитель цены относительно начала кривой
+</p>
+
+</div>
+
+<div class="panel">
+
+<h2>Token parameters</h2>
+
+<p>Blockchain: TON</p>
+<p>Ticker: $RUGGED</p>
+<p>Maximum supply: 1,000,000,000</p>
+<p>Bonding curve: 800,000,000</p>
+<p>Liquidity allocation: 200,000,000</p>
+<p>Target reserve: 1,500 TON</p>
+<p>Buy fee: 1%</p>
+<p>Sell fee: 1%</p>
+
+</div>
+
+<div class="panel">
+
+<h2>Disclaimer / Важно</h2>
+
+<p class="note">
+This calculator is a mathematical simulation.
+It does not execute transactions or guarantee
+future prices. Blockchain data is not updated
+automatically. Network fees are excluded.
+The model applies only to the bonding curve
+before DEX trading.
+</p>
+
+<p class="note">
+Калькулятор является математической моделью.
+Он не совершает транзакции и не гарантирует
+будущую цену. Данные блокчейна не обновляются
+автоматически. Сетевые комиссии не учитываются.
+Модель действует только на этапе bonding curve
+до начала торговли на DEX.
+</p>
+
+</div>
+
+<div class="center">
+
+<a class="link"
+href="https://tonviewer.com/EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH"
+target="_blank" rel="noopener">
+VERIFY CONTRACT / ПРОВЕРИТЬ
+</a>
+
+</div>
+
+<footer>
+RUGGED TON — 2026
+</footer>
+
+</div>
+
+<script>
+
+const T = 800000000;
+const C = 1500;
+const F = 0.01;
+
+let mode = "buy";
+
+function readNumber(id) {
+    const value = document.getElementById(id)
+        .value.trim().replace(/\s/g, "")
+        .replace(",", ".");
+
+    if (value === "") return 0;
+
+    return Number(value);
+}
+
+function format(n, digits = 6) {
+    return n.toLocaleString("en-US", {
+        maximumFractionDigits: digits
+    });
+}
+
+function put(id, value) {
+    document.getElementById(id).textContent = value;
+}
+
+function reserve(s) {
+    const x = s / T;
+    return C * x / (4 - 3 * x);
+}
+
+function supplyFromReserve(r) {
+    return T * 4 * r / (C + 3 * r);
+}
+
+function price(s) {
+    const x = s / T;
+    return (4 * C / T) / Math.pow(4 - 3 * x, 2);
+}
+
+function setMode(m) {
+
+    mode = m;
+
+    document.getElementById("buyTab")
+        .classList.toggle("active", m === "buy");
+
+    document.getElementById("sellTab")
+        .classList.toggle("active", m === "sell");
+
+    put("amountLabel", m === "buy"
+        ? "Сумма покупки / Buy amount (TON)"
+        : "Количество RUGGED / Sell amount");
+
+    document.getElementById("amount").value =
+        m === "buy" ? "1" : "1000000";
+
+    calculate();
+}
+
+function calculate() {
+
+    const s = readNumber("supply");
+    const a = readNumber("amount");
+
+    if (!Number.isFinite(s) ||
+        !Number.isFinite(a) ||
+        s < 0 || s > T || a < 0) {
+
+        ["receive", "fee", "newPrice",
+         "change", "unused", "remaining",
+         "price", "reserve", "progressText"]
+         .forEach(id => put(id, "—"));
+
+        document.getElementById("progressBar")
+            .style.width = "0%";
+
+        put("status",
+            "Invalid input / Проверьте введённые данные");
+
+        return;
+    }
+
+    const r = reserve(s);
+    const p = price(s);
+    const progress = r / C * 100;
+
+    put("price", p.toFixed(9));
+    put("reserve", format(r, 4) + " TON");
+    put("progressText", format(progress, 2) + "%");
+
+    document.getElementById("progressBar")
+        .style.width = progress + "%";
+
+    put("remaining",
+        format((C - r) / (1 - F), 9) + " TON");
+
+    let newSupply = s;
+    let fee = 0;
+    let received = 0;
+    let unused = 0;
+    let message = "";
+
+    if (s >= T) {
+
+        put("receive", "—");
+        put("fee", "—");
+        put("newPrice", "—");
+        put("change", "—");
+        put("unused", "—");
+
+        put("status",
+            "Curve completed. DEX model required. / " +
+            "Кривая завершена. Требуется модель DEX.");
+
+        drawChart(s, s);
+        return;
+    }
+
+    if (mode === "buy") {
+
+        const maxPayment = (C - r) / (1 - F);
+        const used = Math.min(a, maxPayment);
+
+        fee = used * F;
+        unused = Math.max(0, a - used);
+
+        const newReserve = Math.min(C, r + used - fee);
+
+        newSupply = Math.min(T,
+            supplyFromReserve(newReserve));
+
+        received = Math.max(0, newSupply - s);
+
+        put("receive", format(received, 3) + " RUGGED");
+        put("unused", format(unused, 9) + " TON");
+
+        if (newSupply >= T - 0.000001) {
+
+            message =
+                "Curve threshold reached. DEX listing " +
+                "is not guaranteed. / Достигнут порог " +
+                "кривой. Листинг на DEX не гарантирован.";
+        }
+
+    } else {
+
+        if (a > s) {
+
+            put("receive", "—");
+            put("fee", "—");
+            put("newPrice", "—");
+            put("change", "—");
+            put("unused", "—");
+
+            put("status",
+                "Amount exceeds current supply / " +
+                "Количество превышает текущую эмиссию");
+
+            drawChart(s, s);
+            return;
+        }
+
+        newSupply = s - a;
+
+        const gross = Math.max(0,
+            r - reserve(newSupply));
+
+        fee = gross * F;
+        received = gross - fee;
+
+        put("receive", format(received, 6) + " TON");
+        put("unused", "—");
+    }
+
+    const np = price(newSupply);
+    const change = (np / p - 1) * 100;
+
+    put("fee", format(fee, 9) + " TON");
+    put("newPrice", np.toFixed(9));
+    put("change", format(change, 4) + "%");
+
+    document.getElementById("change").style.color =
+        change >= 0 ? "#44dd88" : "#ff4444";
+
+    put("status", message);
+
+    drawChart(s, newSupply);
+}
+
+function drawChart(current, next) {
+
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    const w = canvas.clientWidth;
+    const h = 250;
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+
+    ctx.scale(dpr, dpr);
+
+    const left = 35;
+    const right = w - 15;
+    const top = 15;
+    const bottom = h - 30;
+
+    function X(s) {
+        return left + s / T * (right - left);
+    }
+
+    function Y(multiplier) {
+        return bottom -
+            multiplier / 16 * (bottom - top);
+    }
+
+    ctx.font = "11px Arial";
+    ctx.fillStyle = "#aaa";
+
+    for (let i = 0; i <= 16; i += 4) {
+
+        ctx.strokeStyle = "#333";
+        ctx.beginPath();
+        ctx.moveTo(left, Y(i));
+        ctx.lineTo(right, Y(i));
+        ctx.stroke();
+
+        ctx.fillText(i + "x", 3, Y(i) + 4);
+    }
+
+    for (let i = 0; i <= 4; i++) {
+
+        const x = left + i / 4 * (right - left);
+
+        ctx.fillText(i * 25 + "%", x - 10, h - 8);
+    }
+
+    ctx.strokeStyle = "#ff3333";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+
+    for (let i = 0; i <= 300; i++) {
+
+        const x = i / 300;
+        const multiplier =
+            Math.pow(4 / (4 - 3 * x), 2);
+
+        if (i === 0) {
+            ctx.moveTo(X(x * T), Y(multiplier));
+        } else {
+            ctx.lineTo(X(x * T), Y(multiplier));
+        }
+    }
+
+    ctx.stroke();
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#aaa";
+    ctx.setLineDash([5, 5]);
+
+    ctx.beginPath();
+    ctx.moveTo(X(current), top);
+    ctx.lineTo(X(current), bottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(
+        X(current),
+        Y(price(current) / price(0)),
+        5, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.fillStyle =
+        mode === "buy" ? "#44dd88" : "#ff9933";
+
+    ctx.beginPath();
+    ctx.arc(
+        X(next),
+        Y(price(next) / price(0)),
+        6, 0, Math.PI * 2
+    );
+    ctx.fill();
+}
+
+window.addEventListener("resize", calculate);
+
+calculate();
+
+</script>
+
+</body>
+</html>
