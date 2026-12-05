@@ -192,15 +192,15 @@ Home / Главная
 <h2>Bonding Curve</h2>
 
 <p class="note">
-Manual simulation / Ручная симуляция.<br>
-Initial snapshot / Исходные данные: 05.12.2026
+<button id="sourceToggle" onclick="toggleSource()">MANUAL / ВРУЧНУЮ</button><br>
+<span id="sourceNote">Waiting for blockchain / Ожидание данных</span>
 </p>
 
 <label>
-Current supply / Текущая эмиссия
+Simulation supply / Эмиссия для расчёта
 </label>
 
-<input id="supply"
+<input id="supply" readonly
 type="text"
 inputmode="decimal"
 value="149674473.502627971"
@@ -283,7 +283,7 @@ oninput="calculate()">
 </div>
 
 <div class="row">
-<span>До завершения кривой / Remaining</span>
+<span>До завершения кривой (до сделки) / Remaining before trade</span>
 <span id="remaining">0 TON</span>
 </div>
 
@@ -295,7 +295,8 @@ oninput="calculate()">
 
 <p class="note center">
 Bonding curve price multiplier<br>
-Множитель цены относительно начала кривой
+Множитель цены относительно начала кривой<br>
+X: supply / эмиссия (% of 800M). White / белая: start; green / зелёная: buy; orange / оранжевая: sell.
 </p>
 
 </div>
@@ -322,8 +323,8 @@ Bonding curve price multiplier<br>
 <p class="note">
 This calculator is a mathematical simulation.
 It does not execute transactions or guarantee
-future prices. Blockchain data is not updated
-automatically. Network fees are excluded.
+future prices. Live data is requested every 60 seconds;
+manual and offline values are not live. Network fees are excluded.
 The model applies only to the bonding curve
 before DEX trading.
 </p>
@@ -331,8 +332,8 @@ before DEX trading.
 <p class="note">
 Калькулятор является математической моделью.
 Он не совершает транзакции и не гарантирует
-будущую цену. Данные блокчейна не обновляются
-автоматически. Сетевые комиссии не учитываются.
+будущую цену. Данные запрашиваются каждые 60 секунд;
+ручные и офлайн-данные не являются актуальными. Сетевые комиссии не учитываются.
 Модель действует только на этапе bonding curve
 до начала торговли на DEX.
 </p>
@@ -418,6 +419,14 @@ function setMode(m) {
 }
 
 function calculate() {
+    if (document.getElementById("amount").disabled) {
+        ["receive", "fee", "newPrice", "change", "unused", "remaining", "price", "reserve", "progressText"].forEach(id => put(id, "—"));
+        document.getElementById("progressBar").style.width = "0%";
+        put("status", "Live calculation unavailable / Автоматический расчёт недоступен");
+        const canvas = document.getElementById("chart");
+        canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+        return;
+    }
 
     const s = readNumber("supply");
     const a = readNumber("amount");
@@ -649,7 +658,6 @@ function drawChart(current, next) {
 
 window.addEventListener("resize", calculate);
 
-calculate();
 
 </script>
 <script>
@@ -661,6 +669,10 @@ const API = "https://toncenter.com/api/v2/runGetMethod";
 
 let liveData = null;
 let loading = false;
+let manual = false;
+let lastUpdate = null;
+let online = false;
+let manualSupply = null;
 
 const livePanel = document.createElement("div");
 
@@ -819,14 +831,14 @@ async function loadBlockchain() {
             sellFee !== 100n ||
             supply < 0n ||
             collected < 0n ||
+            supply > 1000000000000000000n ||
+            (phase === 0n && (supply > threshold || collected > 1500000000000n)) ||
             phase < 0n || phase > 2n) {
 
             throw new Error("Unexpected parameters");
         }
 
-        const priceStack = await runGetter("coin_price");
-
-        const tokenPrice = stackNumber(priceStack, 0);
+        const tokenPrice = phase === 0n ? stackNumber(await runGetter("coin_price"), 0) : 0n;
 
         liveData = {
             supply: supply,
@@ -845,7 +857,7 @@ async function loadBlockchain() {
             format(Number(supplyText), 3) + " RUGGED");
 
         put("liveReserve",
-            format(Number(reserveText), 6) + " TON");
+            phase === 0n ? format(Number(reserveText), 6) + " TON" : "—");
 
         put("livePrice",
             phase === 0n
@@ -853,7 +865,7 @@ async function loadBlockchain() {
             : "—");
 
         put("liveProgress",
-            format(Math.min(100, progress), 4) + "%");
+            phase === 0n ? format(Math.min(100, progress), 4) + "%" : "—");
 
         put("livePhase",
             phase === 0n
@@ -862,44 +874,9 @@ async function loadBlockchain() {
             ? "Pending liquidity / Ожидание"
             : "Listed phase / Фаза листинга");
 
-        if (phase === 0n &&
-            supply < threshold) {
-
-            document.getElementById("supply").value =
-                supplyText;
-
-            document.getElementById("amount")
-                .disabled = false;
-
-            document.getElementById("buyTab")
-                .disabled = false;
-
-            document.getElementById("sellTab")
-                .disabled = false;
-
-            calculate();
-
-        } else {
-
-            document.getElementById("supply").value =
-                decimalUnits(threshold);
-
-            document.getElementById("amount")
-                .disabled = true;
-
-            document.getElementById("buyTab")
-                .disabled = true;
-
-            document.getElementById("sellTab")
-                .disabled = true;
-
-            calculate();
-
-            put("status",
-                "Bonding curve inactive. / " +
-                "Bonding curve неактивна.");
-
-        }
+        online = true;
+        lastUpdate = new Date();
+        syncSource();
 
         put("liveStatus",
             "● LIVE DATA / ДАННЫЕ ПОЛУЧЕНЫ");
@@ -920,8 +897,10 @@ async function loadBlockchain() {
             .style.color = "#ff9933";
 
         put("liveTime",
-            "API unavailable. Data may be outdated. / " +
-            "API недоступен. Данные могут быть устаревшими.");
+            "API unavailable / API недоступен. " +
+            (lastUpdate ? "Last success / Последнее обновление: " + lastUpdate.toLocaleString() : "No live data / Нет актуальных данных"));
+        online = false;
+        syncSource();
 
         console.error(error);
 
@@ -932,6 +911,25 @@ async function loadBlockchain() {
     }
 }
 
+function syncSource() {
+    const field = document.getElementById("supply");
+    const inactive = liveData && (liveData.phase !== 0n || liveData.supply >= 800000000000000000n);
+    field.readOnly = !manual;
+    put("sourceToggle", manual ? "LIVE / АВТО" : "MANUAL / ВРУЧНУЮ");
+    if (!manual && liveData) field.value = inactive ? String(T) : decimalUnits(liveData.supply);
+    const blocked = !manual && (!online || inactive);
+    for (const id of ["amount", "buyTab", "sellTab"]) document.getElementById(id).disabled = blocked;
+    put("sourceNote", manual ? "Historical simulation / Ручная историческая модель" : inactive ? "Curve inactive / Кривая неактивна" : online ? "Live supply; model estimates / Эмиссия из сети; расчётная модель" : "Offline: switch to manual / Нет данных: выберите ручной режим");
+    calculate();
+}
+function toggleSource() {
+    if (manual) manualSupply = document.getElementById("supply").value;
+    manual = !manual;
+    if (manual && manualSupply !== null) document.getElementById("supply").value = manualSupply;
+    syncSource();
+}
+
+syncSource();
 loadBlockchain();
 
 setInterval(loadBlockchain, 60000);
