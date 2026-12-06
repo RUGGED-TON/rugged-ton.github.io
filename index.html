@@ -34,6 +34,151 @@
             border-radius: 8px;
         }
     </style>
+ <!-- RUGGED CORE DATA ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const CACHE_TTL = 55000;
+    const REQUEST_TIMEOUT = 15000;
+
+    const cache = new Map();
+    const pending = new Map();
+
+    const metrics = {
+        requests: 0,
+        cacheHits: 0,
+        sharedRequests: 0,
+        errors: 0
+    };
+
+    async function fetchJSON(url) {
+
+        const saved = cache.get(url);
+
+        if (
+            saved &&
+            Date.now() - saved.time < CACHE_TTL
+        ) {
+
+            metrics.cacheHits++;
+
+            return saved.data;
+
+        }
+
+        if (pending.has(url)) {
+
+            metrics.sharedRequests++;
+
+            return pending.get(url);
+
+        }
+
+        const request = (async function () {
+
+            const controller =
+                new AbortController();
+
+            const timeout = setTimeout(
+                () => controller.abort(),
+                REQUEST_TIMEOUT
+            );
+
+            metrics.requests++;
+
+            try {
+
+                const response = await fetch(url, {
+
+                    cache: "no-store",
+
+                    signal: controller.signal
+
+                });
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        "HTTP " + response.status
+                    );
+
+                }
+
+                const data = await response.json();
+
+                if (
+                    data.success === false ||
+                    (
+                        typeof data.exit_code === "number" &&
+                        data.exit_code !== 0
+                    )
+                ) {
+
+                    throw new Error(
+                        "Contract method failed"
+                    );
+
+                }
+
+                cache.set(url, {
+
+                    data,
+
+                    time: Date.now()
+
+                });
+
+                return data;
+
+            } catch (error) {
+
+                metrics.errors++;
+
+                throw error;
+
+            } finally {
+
+                clearTimeout(timeout);
+
+            }
+
+        })();
+
+        pending.set(url, request);
+
+        try {
+
+            return await request;
+
+        } finally {
+
+            pending.delete(url);
+
+        }
+
+    }
+
+    window.RuggedCore = {
+
+        version: "1.0",
+
+        fetchJSON,
+
+        getMetrics: () => ({ ...metrics })
+
+    };
+
+    console.info(
+        "RUGGED CORE DATA ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- RUGGED CORE DATA ENGINE v1.0 END -->   
 </head>
 <body>
 <img src="logo.png" alt="RUGGED" style="width:280px; max-width:90%; border-radius:20px;">
