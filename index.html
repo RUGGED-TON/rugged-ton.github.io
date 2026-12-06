@@ -377,6 +377,65 @@
 </div>
 
 <!-- RUGGED SYSTEM STATUS v1.0 END -->
+    <!-- RUGGED SYSTEM STATUS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    function updateSystemStatus() {
+
+        const core = window.RuggedCore;
+
+        if (!core) return;
+
+        const cache = core.getCacheStatus();
+
+        const fresh = cache.filter(
+            entry => entry.fresh
+        );
+
+        const status =
+            document.getElementById("rugSystemStatus");
+
+        const updated =
+            document.getElementById("rugSystemUpdated");
+
+        const sources =
+            document.getElementById("rugSystemSources");
+
+        sources.textContent =
+            "Data sources / Источники данных: " +
+            fresh.length + " / 4";
+
+        if (fresh.length === 4) {
+
+            status.textContent =
+                "● LIVE / СИСТЕМА В СЕТИ";
+
+            status.style.color = "#00ff66";
+
+            const oldest = fresh
+                .map(entry => entry.updated)
+                .sort()[0];
+
+            updated.textContent =
+                oldest.replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        }
+
+    }
+
+    updateSystemStatus();
+
+    setInterval(updateSystemStatus, 1000);
+
+})();
+</script>
+
+<!-- RUGGED SYSTEM STATUS ENGINE v1.0 END -->
     <h2>TRUST NOBODY. VERIFY EVERYTHING.</h2>
 
     <p>Building a community on TON.</p>
