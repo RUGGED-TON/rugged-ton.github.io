@@ -408,6 +408,16 @@
         sources.textContent =
             "Data sources / Источники данных: " +
             fresh.length + " / 4";
+   if (navigator.onLine === false) {
+
+    status.textContent =
+        "● OFFLINE / НЕТ ПОДКЛЮЧЕНИЯ";
+
+    status.style.color = "#ff3333";
+
+    return;
+
+}     
 const stale = cache.some(
     entry => entry.ageSeconds >= 90
 );
