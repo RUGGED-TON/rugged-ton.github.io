@@ -34,7 +34,7 @@
             border-radius: 8px;
         }
     </style>
- <!-- RUGGED CORE DATA ENGINE v1.0 START -->
+<!-- RUGGED CORE DATA ENGINE v1.1 START -->
 
 <script>
 (function () {
@@ -42,7 +42,10 @@
     "use strict";
 
     const CACHE_TTL = 55000;
-    const REQUEST_TIMEOUT = 15000;
+    const REQUEST_TIMEOUT = 30000;
+    const MAX_RETRIES = 1;
+    const RETRY_DELAY = 2000;
+    const RATE_LIMIT_DELAY = 5000;
 
     const cache = new Map();
     const pending = new Map();
@@ -51,8 +54,149 @@
         requests: 0,
         cacheHits: 0,
         sharedRequests: 0,
-        errors: 0
+        errors: 0,
+        retries: 0,
+        timeouts: 0,
+        rateLimits: 0,
+        recoveries: 0
     };
+
+    let rateLimitUntil = 0;
+
+    function sleep(ms) {
+        return new Promise(resolve =>
+            setTimeout(resolve, ms)
+        );
+    }
+
+    async function requestJSON(url) {
+
+        const wait = rateLimitUntil - Date.now();
+
+        if (wait > 0) {
+            await sleep(wait);
+        }
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+            () => controller.abort(),
+            REQUEST_TIMEOUT
+        );
+
+        metrics.requests++;
+
+        try {
+
+            const response = await fetch(url, {
+                cache: "no-store",
+                signal: controller.signal
+            });
+
+            if (!response.ok) {
+
+                const error = new Error(
+                    "HTTP " + response.status
+                );
+
+                error.status = response.status;
+
+                if (response.status === 429) {
+
+                    metrics.rateLimits++;
+
+                    const header =
+                        response.headers.get("Retry-After");
+
+                    let delay = RATE_LIMIT_DELAY;
+
+                    if (header !== null) {
+
+                        const seconds = Number(header);
+
+                        if (Number.isFinite(seconds)) {
+
+                            delay = Math.max(
+                                delay,
+                                seconds * 1000
+                            );
+
+                        } else {
+
+                            const date = Date.parse(header);
+
+                            if (Number.isFinite(date)) {
+
+                                delay = Math.max(
+                                    delay,
+                                    date - Date.now()
+                                );
+
+                            }
+                        }
+                    }
+
+                    rateLimitUntil = Math.max(
+                        rateLimitUntil,
+                        Date.now() + delay
+                    );
+
+                }
+
+                throw error;
+
+            }
+
+            const data = await response.json();
+
+            if (
+                !data ||
+                typeof data !== "object" ||
+                data.success === false ||
+                (
+                    typeof data.exit_code === "number" &&
+                    data.exit_code !== 0
+                )
+            ) {
+
+                throw new Error(
+                    "Invalid API or contract response"
+                );
+
+            }
+
+            return data;
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+                metrics.timeouts++;
+            }
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timeout);
+
+        }
+
+    }
+
+    function canRetry(error) {
+
+        return (
+            error.name === "AbortError" ||
+            error instanceof TypeError ||
+            error.status === 408 ||
+            error.status === 429 ||
+            (
+                error.status >= 500 &&
+                error.status <= 599
+            )
+        );
+
+    }
 
     async function fetchJSON(url) {
 
@@ -79,69 +223,46 @@
 
         const request = (async function () {
 
-            const controller =
-                new AbortController();
+            for (
+                let attempt = 0;
+                attempt <= MAX_RETRIES;
+                attempt++
+            ) {
 
-            const timeout = setTimeout(
-                () => controller.abort(),
-                REQUEST_TIMEOUT
-            );
+                try {
 
-            metrics.requests++;
+                    const data =
+                        await requestJSON(url);
 
-            try {
+                    cache.set(url, {
+                        data,
+                        time: Date.now()
+                    });
 
-                const response = await fetch(url, {
+                    if (attempt > 0) {
+                        metrics.recoveries++;
+                    }
 
-                    cache: "no-store",
+                    return data;
 
-                    signal: controller.signal
+                } catch (error) {
 
-                });
+                    if (
+                        attempt >= MAX_RETRIES ||
+                        !canRetry(error)
+                    ) {
 
-                if (!response.ok) {
+                        metrics.errors++;
 
-                    throw new Error(
-                        "HTTP " + response.status
-                    );
+                        throw error;
 
-                }
+                    }
 
-                const data = await response.json();
+                    metrics.retries++;
 
-                if (
-                    data.success === false ||
-                    (
-                        typeof data.exit_code === "number" &&
-                        data.exit_code !== 0
-                    )
-                ) {
-
-                    throw new Error(
-                        "Contract method failed"
-                    );
+                    await sleep(RETRY_DELAY);
 
                 }
-
-                cache.set(url, {
-
-                    data,
-
-                    time: Date.now()
-
-                });
-
-                return data;
-
-            } catch (error) {
-
-                metrics.errors++;
-
-                throw error;
-
-            } finally {
-
-                clearTimeout(timeout);
 
             }
 
@@ -163,22 +284,41 @@
 
     window.RuggedCore = {
 
-        version: "1.0",
+        version: "1.1",
 
         fetchJSON,
 
-        getMetrics: () => ({ ...metrics })
+        getMetrics: () => ({ ...metrics }),
+
+        getCacheStatus: () =>
+            Array.from(cache.entries()).map(
+                ([url, entry]) => ({
+
+                    url,
+
+                    ageSeconds: Math.floor(
+                        (Date.now() - entry.time) / 1000
+                    ),
+
+                    fresh:
+                        Date.now() - entry.time < CACHE_TTL,
+
+                    updated:
+                        new Date(entry.time).toISOString()
+
+                })
+            )
 
     };
 
     console.info(
-        "RUGGED CORE DATA ENGINE v1.0 READY"
+        "RUGGED CORE DATA ENGINE v1.1 READY"
     );
 
 })();
 </script>
 
-<!-- RUGGED CORE DATA ENGINE v1.0 END -->   
+<!-- RUGGED CORE DATA ENGINE v1.1 END --> 
 </head>
 <body>
 <img src="logo.png" alt="RUGGED" style="width:280px; max-width:90%; border-radius:20px;">
