@@ -177,7 +177,145 @@ text-align:left;">
 <h2 style="text-align:center;">
 DEX SECURITY STATUS
 </h2>
+<div style="background:#080808; border:1px solid #444;
+border-radius:12px; padding:20px; margin:25px 0;
+text-align:center;">
 
+<h3 style="color:#ff3333;">
+RUGGED DEX LIVE MONITOR
+</h3>
+
+<p id="dexConnection" style="color:#ffaa00;">
+CONNECTING / ПОДКЛЮЧЕНИЕ...
+</p>
+
+<p>STON.fi Router: <strong>435766</strong></p>
+
+<p>Internal lock / Блокировка:</p>
+
+<h2 id="dexLock" style="color:#ffaa00;">
+CHECKING...
+</h2>
+
+<p>Last successful check / Последняя проверка:</p>
+
+<p id="dexTime">—</p>
+
+<p id="dexNote" style="font-size:14px; color:#aaa;">
+Waiting for blockchain data...
+</p>
+
+<button id="dexRefresh" onclick="checkDexRouter()"
+style="background:#cc0000; color:white; border:0;
+padding:14px 22px; border-radius:8px;
+font-size:16px; cursor:pointer;">
+REFRESH / ОБНОВИТЬ
+</button>
+
+<p style="font-size:14px; color:#aaa;">
+Auto refresh / Автообновление: 60 sec.
+</p>
+
+<p style="font-size:14px; color:#aaa;">
+Router unlocking does not guarantee listing.
+<br>
+Разблокировка роутера не гарантирует листинг.
+</p>
+
+</div>
+
+<script>
+const dexRouterApi =
+"https://tonapi.io/v2/blockchain/accounts/" +
+"EQDTb1w1TCohFqnNcyPrrbbBJQdAwwPn8DbCoaSUd0S5T4fB" +
+"/methods/get_router_data";
+
+let dexBusy = false;
+let dexLastLock = null;
+
+async function checkDexRouter() {
+
+if (dexBusy) return;
+dexBusy = true;
+
+const connection = document.getElementById("dexConnection");
+const lock = document.getElementById("dexLock");
+const time = document.getElementById("dexTime");
+const note = document.getElementById("dexNote");
+const button = document.getElementById("dexRefresh");
+
+button.disabled = true;
+
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 15000);
+
+try {
+
+const response = await fetch(dexRouterApi, {
+cache: "no-store",
+signal: controller.signal
+});
+
+if (!response.ok) throw new Error("API error");
+
+const data = await response.json();
+
+if (
+data.success !== true ||
+data.exit_code !== 0 ||
+data.decoded?.id !== 435766 ||
+typeof data.decoded?.is_locked !== "boolean"
+) {
+throw new Error("Invalid router data");
+}
+
+const locked = data.decoded.is_locked;
+dexLastLock = locked;
+
+connection.textContent = "● LIVE / ОНЛАЙН";
+connection.style.color = "#00cc66";
+
+lock.textContent = locked
+? "LOCKED / ЗАБЛОКИРОВАН"
+: "UNLOCKED / РАЗБЛОКИРОВАН";
+
+lock.style.color = locked ? "#ff3333" : "#00cc66";
+
+time.textContent = new Date().toLocaleString("ru-RU");
+
+note.textContent =
+"Source / Источник: TonAPI — get_router_data";
+
+} catch (error) {
+
+connection.textContent = "● OFFLINE / НЕТ ДАННЫХ";
+connection.style.color = "#ffaa00";
+
+lock.style.color = "#ffaa00";
+
+lock.textContent = dexLastLock === null
+? "UNKNOWN / НЕИЗВЕСТНО"
+: dexLastLock
+? "LAST: LOCKED / БЫЛ ЗАБЛОКИРОВАН"
+: "LAST: UNLOCKED / БЫЛ РАЗБЛОКИРОВАН";
+
+note.textContent =
+"Data unavailable. Status not confirmed. / " +
+"Данные недоступны. Статус не подтверждён.";
+
+} finally {
+
+clearTimeout(timeout);
+dexBusy = false;
+button.disabled = false;
+
+}
+
+}
+
+checkDexRouter();
+setInterval(checkDexRouter, 60000);
+</script>
 <p>Last verification: 06.12.2026</p>
 
 <ul>
