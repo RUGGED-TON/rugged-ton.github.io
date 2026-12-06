@@ -409,7 +409,18 @@
             "Data sources / Источники данных: " +
             fresh.length + " / 4";
 
-        if (fresh.length === 4) {
+        if (fresh.length < 4) {
+
+    status.textContent =
+        "● UPDATING / ОБНОВЛЕНИЕ ДАННЫХ";
+
+    status.style.color = "#00aaff";
+
+    return;
+
+}
+
+if (fresh.length === 4) {
 
             status.textContent =
                 "● LIVE / СИСТЕМА В СЕТИ";
