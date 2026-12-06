@@ -540,7 +540,124 @@ updateRouter();
 setInterval(updateRouter, 60000);
 
 })();
-</script>   
+</script>
+    <!-- RUGGED LIVE STATISTICS START -->
+
+<section id="ruggedStatistics"
+style="max-width:800px; margin:40px auto;
+padding:25px; background:#111; color:#fff;
+border:1px solid #ff3333; border-radius:12px;">
+
+<h2>RUGGED LIVE STATISTICS</h2>
+
+<p>LIVE TOKEN DATA / ДАННЫЕ ТОКЕНА</p>
+
+<p id="rugStatsStatus" style="color:#ffaa00;">
+WAITING / ОЖИДАНИЕ
+</p>
+
+<div style="display:grid;
+grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+gap:15px;">
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+PRICE / ЦЕНА
+<h2 id="rugPrice">— TON</h2>
+</div>
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+MARKET CAP / КАПИТАЛИЗАЦИЯ
+<h2 id="rugMarketCap">—</h2>
+</div>
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+FDV
+<h2 id="rugFDV">—</h2>
+</div>
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+HOLDERS / ДЕРЖАТЕЛИ
+<h2 id="rugHolders">—</h2>
+</div>
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+TOTAL SUPPLY / ЭМИССИЯ
+<h2 id="rugSupply">—</h2>
+</div>
+
+<div style="background:#080808;
+border:1px solid #444; border-radius:10px;
+padding:15px;">
+TON RAISED / СОБРАНО TON
+<h2 id="rugRaised">—</h2>
+</div>
+
+</div>
+
+<h3 style="color:#ff3333;">
+BONDING CURVE
+</h3>
+
+<h2 id="rugProgress">— %</h2>
+
+<div style="background:#333;
+height:24px; border-radius:12px;
+overflow:hidden;">
+
+<div id="rugProgressBar"
+style="width:0%; height:100%;
+background:linear-gradient(90deg,#990000,#ff3333);
+transition:width 0.8s;">
+</div>
+
+</div>
+
+<p style="font-size:14px; color:#aaa;">
+Bonding Curve: 800,000,000 RUGGED
+</p>
+
+<hr style="border:1px solid #333;">
+
+<p style="font-size:14px;">
+Last successful update / Последнее обновление:
+</p>
+
+<p id="rugStatsTime">—</p>
+
+<button id="rugStatsRefresh" disabled
+style="background:#cc0000; color:white;
+border:0; padding:15px 25px;
+border-radius:8px; cursor:pointer;">
+REFRESH / ОБНОВИТЬ
+</button>
+
+<p style="font-size:14px; color:#aaa;">
+Auto refresh / Автообновление: 60 sec.
+</p>
+
+<p id="rugStatsNote"
+style="font-size:14px; color:#aaa;">
+Data connection pending /
+Подключение данных ожидается.
+</p>
+
+<h3 style="color:#ff3333;">
+TRUST NOBODY. VERIFY EVERYTHING.
+</h3>
+
+</section>
+
+<!-- RUGGED LIVE STATISTICS END -->
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
