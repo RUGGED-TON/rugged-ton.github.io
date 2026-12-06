@@ -3400,11 +3400,29 @@ TRUST NOBODY. VERIFY EVERYTHING.
 
     function simulate() {
 
-        clearResults();
+    clearResults();
 
-        hasScenario = false;
+    hasScenario = false;
 
-        if (!live || live.phase !== 0) {
+    if (
+        !window.RuggedSystem ||
+        !window.RuggedSystem.isLive()
+    ) {
+
+        setMessage(
+
+            "SYSTEM NOT READY / СИСТЕМА НЕ ГОТОВА. " +
+            "Wait for live data / Дождитесь обновления данных.",
+
+            "#ffd700"
+
+        );
+
+        return;
+
+    }
+
+    if (!live || live.phase !== 0) {
 
             setMessage(
 
