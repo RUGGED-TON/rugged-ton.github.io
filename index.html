@@ -383,7 +383,27 @@
 (function () {
 
     "use strict";
+window.RuggedSystem = {
 
+    isLive: function () {
+
+        const core = window.RuggedCore;
+
+        if (!core || navigator.onLine === false) {
+
+            return false;
+
+        }
+
+        const fresh = core.getCacheStatus().filter(
+            entry => entry.fresh
+        );
+
+        return fresh.length === 4;
+
+    }
+
+};
     function updateSystemStatus() {
 
         const core = window.RuggedCore;
