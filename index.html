@@ -249,6 +249,160 @@ TRUST NOBODY. VERIFY EVERYTHING.
 </h3>
 
 </section>
+ <section style="max-width:800px; margin:40px auto;
+padding:25px; background:#111; color:#fff;
+border:1px solid #ff3333; border-radius:12px;">
+
+<h2>RUGGED DEX MONITOR</h2>
+
+<p>LIVE BLOCKCHAIN DATA / ДАННЫЕ БЛОКЧЕЙНА</p>
+
+<p>Router ID: <strong id="routerId">—</strong></p>
+
+<p>API STATUS / СОЕДИНЕНИЕ:</p>
+<h3 id="routerConnection" style="color:#ffaa00;">
+CONNECTING...
+</h3>
+
+<p>INTERNAL LOCK / БЛОКИРОВКА:</p>
+<h3 id="routerLock">UNKNOWN / НЕИЗВЕСТНО</h3>
+
+<p>DEX LISTING / ЛИСТИНГ:</p>
+<h3 style="color:#ffaa00;">
+UNCONFIRMED / НЕ ПОДТВЕРЖДЁН
+</h3>
+
+<hr style="border:1px solid #333;">
+
+<p>Last successful check / Последняя успешная проверка:</p>
+
+<p id="routerUpdated">—</p>
+
+<p style="font-size:14px;">
+Auto refresh: 60 seconds<br>
+Автообновление: 60 секунд
+</p>
+
+<button id="routerRefresh"
+style="background:#cc0000; color:white;
+padding:15px 25px; border:0;
+border-radius:8px; cursor:pointer;">
+REFRESH / ОБНОВИТЬ
+</button>
+
+<p id="routerNotice" style="font-size:14px; color:#aaa;">
+Waiting for blockchain data...
+</p>
+
+<h3 style="color:#ff3333;">
+TRUST NOBODY. VERIFY EVERYTHING.
+</h3>
+
+</section>
+
+<script>
+(function () {
+
+const url =
+"https://tonapi.io/v2/blockchain/accounts/EQDTb1w1TCohFqnNcyPrrbbBJQdAwwPn8DbCoaSUd0S5T4fB/methods/get_router_data";
+
+let busy = false;
+let lastData = null;
+
+const el = id => document.getElementById(id);
+
+async function updateRouter() {
+
+if (busy) return;
+busy = true;
+el("routerRefresh").disabled = true;
+
+try {
+
+const response = await fetch(url, {
+cache: "no-store",
+signal: AbortSignal.timeout(15000)
+});
+
+if (!response.ok) {
+throw new Error("HTTP " + response.status);
+}
+
+const data = await response.json();
+
+if (
+data.success !== true ||
+data.exit_code !== 0 ||
+!data.decoded ||
+data.decoded.id !== 435766 ||
+typeof data.decoded.is_locked !== "boolean"
+) {
+throw new Error("Invalid router data");
+}
+
+const locked = data.decoded.is_locked;
+
+lastData = data.decoded;
+
+el("routerId").textContent = data.decoded.id;
+
+el("routerConnection").textContent =
+"ONLINE / В СЕТИ";
+
+el("routerConnection").style.color = "#00dd66";
+
+el("routerLock").textContent = locked
+? "LOCKED / ЗАБЛОКИРОВАН"
+: "UNLOCKED / РАЗБЛОКИРОВАН";
+
+el("routerLock").style.color = locked
+? "#ff3333"
+: "#00dd66";
+
+el("routerUpdated").textContent =
+new Date().toISOString().replace("T", " ")
+.slice(0, 19) + " UTC";
+
+el("routerNotice").textContent =
+"Router lock status does not guarantee listing readiness. / Статус блокировки не гарантирует готовность к листингу.";
+
+} catch (error) {
+
+el("routerConnection").textContent =
+"OFFLINE / НЕТ СОЕДИНЕНИЯ";
+
+el("routerConnection").style.color = "#ffaa00";
+
+el("routerLock").style.color = "#ffaa00";
+
+el("routerLock").textContent = lastData
+? (lastData.is_locked
+? "LAST: LOCKED / БЫЛ ЗАБЛОКИРОВАН"
+: "LAST: UNLOCKED / БЫЛ РАЗБЛОКИРОВАН")
+: "UNKNOWN / НЕИЗВЕСТНО";
+
+el("routerNotice").textContent =
+"Live data unavailable. / Актуальные данные недоступны.";
+
+} finally {
+
+busy = false;
+el("routerRefresh").disabled = false;
+
+}
+
+}
+
+el("routerRefresh").addEventListener(
+"click", updateRouter
+);
+
+updateRouter();
+
+setInterval(updateRouter, 60000);
+
+})();
+</script>   
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
