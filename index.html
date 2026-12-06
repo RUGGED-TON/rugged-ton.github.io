@@ -1824,7 +1824,619 @@ TRUST NOBODY. VERIFY EVERYTHING.
 })();
 </script>
 
-<!-- RUGGED BONDING CURVE ENGINE v1.0 END -->  
+<!-- RUGGED BONDING CURVE ENGINE v1.0 END --> 
+    <!-- RUGGED SCENARIO SIMULATOR v1.0 START -->
+
+<style>
+
+#rugSimSection {
+    background: #111;
+    border: 1px solid #ff3333;
+    border-radius: 15px;
+    padding: 30px;
+    margin: 40px auto;
+    box-sizing: border-box;
+    color: #ffffff;
+    text-align: center;
+}
+
+#rugSimSection h2,
+#rugSimSection h3 {
+    color: #ff3333;
+}
+
+#rugSimStatus {
+    color: #ffaa00;
+    margin: 20px 0;
+}
+
+.rugSimControls {
+    background: #090909;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 25px;
+    margin: 25px auto;
+}
+
+.rugSimModes {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.rugSimMode {
+    flex: 1;
+    background: #171717;
+    border: 1px solid #555;
+    border-radius: 10px;
+    padding: 18px 10px;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#rugSimBuy.active {
+    background: #00331a;
+    border-color: #00ff66;
+    color: #00ff66;
+}
+
+#rugSimSell.active {
+    background: #330000;
+    border-color: #ff3333;
+    color: #ff3333;
+}
+
+.rugSimInputLabel {
+    display: block;
+    font-size: 16px;
+    margin: 15px 0;
+}
+
+#rugSimAmount {
+    width: 100%;
+    max-width: 500px;
+    box-sizing: border-box;
+    background: #080808;
+    border: 1px solid #ff3333;
+    border-radius: 10px;
+    padding: 18px;
+    color: #ffffff;
+    font-size: 25px;
+    text-align: center;
+    outline: none;
+}
+
+#rugSimAmount:focus {
+    border-color: #3399ff;
+}
+
+.rugSimPresets {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.rugSimPreset {
+    background: #222;
+    border: 1px solid #555;
+    border-radius: 8px;
+    color: #ffffff;
+    padding: 12px 18px;
+    cursor: pointer;
+}
+
+.rugSimPreset:hover {
+    border-color: #3399ff;
+    color: #3399ff;
+}
+
+.rugSimActions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+#rugSimCalculate,
+#rugSimReset {
+    border: 0;
+    border-radius: 10px;
+    padding: 16px 25px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #ffffff;
+}
+
+#rugSimCalculate {
+    background: #cc0000;
+}
+
+#rugSimReset {
+    background: #333333;
+}
+
+#rugSimSection button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#rugSimMessage {
+    color: #ffaa00;
+    font-size: 14px;
+    margin-top: 20px;
+    overflow-wrap: anywhere;
+}
+
+.rugSimChartBox {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    margin: 25px auto;
+}
+
+.rugSimLegend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    font-size: 14px;
+    margin: 25px 0;
+}
+
+.rugSimGrid {
+    display: grid;
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.rugSimCard {
+    background: #090909;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 20px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rugSimLabel {
+    color: #ffffff;
+    font-size: 14px;
+}
+
+.rugSimValue {
+    color: #3399ff;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+.rugSimNote {
+    color: #999999;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-top: 25px;
+}
+
+@media (max-width: 700px) {
+
+    #rugSimSection {
+        padding: 20px 12px;
+    }
+
+    .rugSimControls {
+        padding: 20px 10px;
+    }
+
+    .rugSimChartBox {
+        height: 300px;
+    }
+
+    .rugSimGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .rugSimLegend {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .rugSimValue {
+        font-size: 21px;
+    }
+
+    .rugSimMode {
+        font-size: 13px;
+    }
+
+    .rugSimActions {
+        flex-direction: column;
+    }
+
+}
+
+</style>
+
+<section id="rugSimSection">
+
+    <h2>RUGGED SCENARIO SIMULATOR</h2>
+
+    <p>
+        BUY &amp; SELL SIMULATION /
+        МОДЕЛИРОВАНИЕ ПОКУПОК И ПРОДАЖ
+    </p>
+
+    <div id="rugSimStatus" role="status">
+        WAITING / ОЖИДАНИЕ
+    </div>
+
+    <div class="rugSimControls">
+
+        <div class="rugSimModes">
+
+            <button type="button"
+                    id="rugSimBuy"
+                    class="rugSimMode active"
+                    aria-pressed="true"
+                    disabled>
+
+                BUY / ПОКУПКА
+
+            </button>
+
+            <button type="button"
+                    id="rugSimSell"
+                    class="rugSimMode"
+                    aria-pressed="false"
+                    disabled>
+
+                SELL / ПРОДАЖА
+
+            </button>
+
+        </div>
+
+        <label id="rugSimInputLabel"
+               class="rugSimInputLabel"
+               for="rugSimAmount">
+
+            AMOUNT IN TON / СУММА В TON
+
+        </label>
+
+        <input
+            id="rugSimAmount"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            value="10"
+            disabled
+        >
+
+        <div class="rugSimPresets">
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="1"
+                    disabled>1 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="10"
+                    disabled>10 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="50"
+                    disabled>50 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="100"
+                    disabled>100 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="500"
+                    disabled>500 TON</button>
+
+        </div>
+
+        <div class="rugSimActions">
+
+            <button type="button"
+                    id="rugSimCalculate"
+                    disabled>
+
+                SIMULATE / РАССЧИТАТЬ
+
+            </button>
+
+            <button type="button"
+                    id="rugSimReset"
+                    disabled>
+
+                RESET / СБРОС
+
+            </button>
+
+        </div>
+
+        <div id="rugSimMessage" role="status">
+
+            Simulation engine pending /
+            Ожидание математического движка.
+
+        </div>
+
+    </div>
+
+    <div class="rugSimLegend">
+
+        <span style="color:#ff3333;">
+            ● BONDING CURVE / КРИВАЯ
+        </span>
+
+        <span style="color:#00ff66;">
+            ● CURRENT POSITION / ТЕКУЩАЯ ПОЗИЦИЯ
+        </span>
+
+        <span style="color:#ffd700;">
+            ● CURVE END / ЗАВЕРШЕНИЕ
+        </span>
+
+        <span style="color:#3399ff;">
+            ● SIMULATED POSITION / ПОЗИЦИЯ ПОСЛЕ СДЕЛКИ
+        </span>
+
+    </div>
+
+    <div class="rugSimChartBox">
+
+        <canvas id="rugSimCanvas"></canvas>
+
+    </div>
+
+    <h3>
+        SIMULATION RESULTS / РЕЗУЛЬТАТЫ МОДЕЛИРОВАНИЯ
+    </h3>
+
+    <div class="rugSimGrid">
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel"
+                 id="rugSimReceivedLabel">
+
+                TOKENS RECEIVED / ПОЛУЧЕНО ТОКЕНОВ
+
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimReceived">
+
+                — RUGGED
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                TRANSACTION FEE / КОМИССИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimFee">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                AVERAGE PRICE / СРЕДНЯЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimAveragePrice">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                CURRENT PRICE / ТЕКУЩАЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimCurrentPrice"
+                 style="color:#00ff66;">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW PRICE / НОВАЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewPrice">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                PRICE CHANGE / ИЗМЕНЕНИЕ ЦЕНЫ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimPriceChange">
+
+                — %
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW SUPPLY / НОВАЯ ЭМИССИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewSupply">
+
+                — RUGGED
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW MARKET CAP / НОВАЯ КАПИТАЛИЗАЦИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewCap">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW FDV / НОВАЯ FDV
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewFDV">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW CURVE PROGRESS / НОВЫЙ ПРОГРЕСС
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimProgress">
+
+                — %
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                CURVE RESERVE / РЕЗЕРВ КРИВОЙ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimReserve">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                TON TO COMPLETE / TON ДО ЗАВЕРШЕНИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimTonNeeded">
+
+                — TON
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <p class="rugSimNote">
+
+        Mathematical simulation based on the
+        RUGGED smart contract.
+
+        No wallet connection.
+        No real transactions.
+        Not a market price prediction.
+
+        <br><br>
+
+        Математическое моделирование на основе
+        смарт-контракта RUGGED.
+
+        Без подключения кошелька.
+        Без реальных транзакций.
+        Не является прогнозом рыночной цены.
+
+    </p>
+
+    <p class="rugSimNote">
+
+        Network fees are not included. /
+        Сетевые комиссии не учитываются.
+
+    </p>
+
+    <p class="rugSimNote">
+
+        Planned auto refresh: 60 sec. /
+        Планируемое автообновление: 60 сек.
+
+    </p>
+
+    <h3>TRUST NOBODY. VERIFY EVERYTHING.</h3>
+
+</section>
+
+<!-- RUGGED SCENARIO SIMULATOR v1.0 END -->
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
