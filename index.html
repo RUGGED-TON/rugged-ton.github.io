@@ -5090,6 +5090,13 @@ order: 0
         );
 
         if (!available) return;
+        const navigation = document.getElementById("rugNavigation");
+
+const activePage = Array.from(pages).find(
+    page => page.dataset.rugPage === pageName
+);
+
+navigation.after(activePage);
 
         pages.forEach(page => {
 
