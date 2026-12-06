@@ -2437,6 +2437,1400 @@ TRUST NOBODY. VERIFY EVERYTHING.
 </section>
 
 <!-- RUGGED SCENARIO SIMULATOR v1.0 END -->
+   <!-- RUGGED SCENARIO ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const CONTRACT =
+        "EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH";
+
+    const API =
+        "https://tonapi.io/v2/blockchain/accounts/" +
+        CONTRACT + "/methods/";
+
+    const NANO = 1000000000n;
+
+    const FP = 1000000000000000000n;
+
+    const BASIS = 10000n;
+
+    const CURVE_TON = 1500n * NANO;
+
+    const THRESHOLD = 800000000n * NANO;
+
+    const MAX_SUPPLY = 1000000000n * NANO;
+
+    const COEFF_VTON = 333333333333333333n;
+
+    const COEFF_VTOKEN = 333333333333333333n;
+
+    const COEFF_K = 444444444444444444n;
+
+    const REFRESH_INTERVAL = 60000;
+
+    const el = id => document.getElementById(id);
+
+    let mode = "buy";
+
+    let live = null;
+
+    let result = null;
+
+    let loading = false;
+
+    let hasScenario = false;
+
+    // ========================================
+    // FIXED POINT MATHEMATICS
+    // ========================================
+
+    function fpMul(a, b) {
+
+        return a * b / FP;
+
+    }
+
+    function fpDiv(a, b) {
+
+        if (b === 0n) {
+
+            throw new Error("Division by zero");
+
+        }
+
+        return a * FP / b;
+
+    }
+
+    function toFP(value) {
+
+        return value * NANO;
+
+    }
+
+    function fromFP(value) {
+
+        return value / NANO;
+
+    }
+
+    function ceilDiv(a, b) {
+
+        return (a + b - 1n) / b;
+
+    }
+
+    const V_TON = fpMul(
+        COEFF_VTON,
+        toFP(CURVE_TON)
+    );
+
+    const V_TOKEN = fpMul(
+        COEFF_VTOKEN,
+        toFP(THRESHOLD)
+    );
+
+    const K = fpMul(
+
+        fpMul(
+            COEFF_K,
+            toFP(CURVE_TON)
+        ),
+
+        toFP(THRESHOLD)
+
+    );
+
+    function realTon(remainingFP) {
+
+        return fpDiv(
+            K,
+            V_TOKEN + remainingFP
+        ) - V_TON;
+
+    }
+
+    function coinPrice(supply) {
+
+        if (supply <= 0n) return 0n;
+
+        if (supply > THRESHOLD) {
+
+            supply = THRESHOLD;
+
+        }
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        return fromFP(
+
+            fpDiv(
+
+                V_TON + reserveFP,
+
+                V_TOKEN + remainingFP
+
+            )
+
+        );
+
+    }
+
+    // ========================================
+    // BUY MATHEMATICS
+    // ========================================
+
+    function coinsForTons(tons, supply) {
+
+        const tonsFP = toFP(tons);
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        const a = fpMul(
+
+            tonsFP,
+
+            V_TOKEN + remainingFP
+
+        );
+
+        const b =
+            V_TON + tonsFP + reserveFP;
+
+        return fromFP(
+            fpDiv(a, b)
+        );
+
+    }
+
+    // ========================================
+    // SELL MATHEMATICS
+    // ========================================
+
+    function tonsForCoins(tokens, supply) {
+
+        const tokensFP = toFP(tokens);
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        const a = fpMul(
+
+            tokensFP,
+
+            V_TON + reserveFP
+
+        );
+
+        const b =
+            V_TOKEN +
+            tokensFP +
+            remainingFP;
+
+        return fromFP(
+            fpDiv(a, b)
+        );
+
+    }
+
+    // ========================================
+    // NUMBER FORMATTING
+    // ========================================
+
+    function decimalToNano(value) {
+
+        const text = String(value).trim();
+
+        if (!/^\d+(\.\d{1,9})?$/.test(text)) {
+
+            throw new Error(
+                "Enter a positive number with up to 9 decimals / " +
+                "Введите положительное число, до 9 знаков после точки"
+            );
+
+        }
+
+        const parts = text.split(".");
+
+        const whole = BigInt(parts[0]);
+
+        const fraction = BigInt(
+
+            (parts[1] || "")
+                .padEnd(9, "0")
+
+        );
+
+        return whole * NANO + fraction;
+
+    }
+
+    function formatNano(value, digits = 4) {
+
+        return (Number(value) / Number(NANO))
+            .toLocaleString("en-US", {
+
+                maximumFractionDigits: digits
+
+            });
+
+    }
+
+    function formatPrice(value) {
+
+        const whole = value / NANO;
+
+        const fraction = (value % NANO)
+            .toString()
+            .padStart(9, "0");
+
+        return whole + "." + fraction + " TON";
+
+    }
+
+    function setText(id, value) {
+
+        if (el(id)) {
+
+            el(id).textContent = value;
+
+        }
+
+    }
+
+    function setMessage(message, color) {
+
+        setText("rugSimMessage", message);
+
+        el("rugSimMessage").style.color =
+            color || "#ffaa00";
+
+    }
+
+    function setStatus(message, color) {
+
+        setText("rugSimStatus", message);
+
+        el("rugSimStatus").style.color =
+            color;
+
+    }
+
+    // ========================================
+    // TON API
+    // ========================================
+
+    async function fetchJSON(url) {
+
+        const controller =
+            new AbortController();
+
+        const timeout = setTimeout(
+
+            () => controller.abort(),
+
+            15000
+
+        );
+
+        try {
+
+            const response = await fetch(url, {
+
+                cache: "no-store",
+
+                signal: controller.signal
+
+            });
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "HTTP " + response.status
+                );
+
+            }
+
+            return await response.json();
+
+        } finally {
+
+            clearTimeout(timeout);
+
+        }
+
+    }
+
+    function readStack(data, index) {
+
+        if (
+            !data.success ||
+            data.exit_code !== 0
+        ) {
+
+            throw new Error(
+                "Contract method failed"
+            );
+
+        }
+
+        const item = data.stack[index];
+
+        if (!item || item.type !== "num") {
+
+            throw new Error(
+                "Invalid stack value"
+            );
+
+        }
+
+        return BigInt(item.num);
+
+    }
+
+    // ========================================
+    // CONTROLS
+    // ========================================
+
+    function enableControls(enabled) {
+
+        [
+
+            "rugSimBuy",
+            "rugSimSell",
+            "rugSimAmount",
+            "rugSimCalculate",
+            "rugSimReset"
+
+        ].forEach(id => {
+
+            el(id).disabled = !enabled;
+
+        });
+
+        document.querySelectorAll(
+            "#rugSimSection .rugSimPreset"
+        ).forEach(button => {
+
+            button.disabled = !enabled;
+
+        });
+
+    }
+
+    function clearResults() {
+
+        const fields = {
+
+            rugSimReceived:
+                mode === "buy"
+                    ? "— RUGGED"
+                    : "— TON",
+
+            rugSimFee: "— TON",
+
+            rugSimAveragePrice: "— TON",
+
+            rugSimNewPrice: "— TON",
+
+            rugSimPriceChange: "— %",
+
+            rugSimNewSupply: "— RUGGED",
+
+            rugSimNewCap: "— TON",
+
+            rugSimNewFDV: "— TON",
+
+            rugSimProgress: "— %",
+
+            rugSimReserve: "— TON",
+
+            rugSimTonNeeded: "— TON"
+
+        };
+
+        Object.entries(fields).forEach(
+
+            ([id, value]) => setText(id, value)
+
+        );
+
+        result = null;
+
+    }
+
+    function setMode(newMode) {
+
+        mode = newMode;
+
+        hasScenario = false;
+
+        el("rugSimBuy").classList.toggle(
+
+            "active",
+
+            mode === "buy"
+
+        );
+
+        el("rugSimSell").classList.toggle(
+
+            "active",
+
+            mode === "sell"
+
+        );
+
+        el("rugSimBuy").setAttribute(
+
+            "aria-pressed",
+
+            String(mode === "buy")
+
+        );
+
+        el("rugSimSell").setAttribute(
+
+            "aria-pressed",
+
+            String(mode === "sell")
+
+        );
+
+        const presets =
+            document.querySelectorAll(
+                "#rugSimSection .rugSimPreset"
+            );
+
+        const buyAmounts = [
+
+            1, 10, 50, 100, 500
+
+        ];
+
+        const sellAmounts = [
+
+            1000000,
+            5000000,
+            10000000,
+            50000000,
+            100000000
+
+        ];
+
+        if (mode === "buy") {
+
+            setText(
+
+                "rugSimInputLabel",
+
+                "AMOUNT IN TON / СУММА В TON"
+
+            );
+
+            setText(
+
+                "rugSimReceivedLabel",
+
+                "TOKENS RECEIVED / ПОЛУЧЕНО ТОКЕНОВ"
+
+            );
+
+            el("rugSimAmount").value = "10";
+
+        } else {
+
+            setText(
+
+                "rugSimInputLabel",
+
+                "AMOUNT IN RUGGED / КОЛИЧЕСТВО RUGGED"
+
+            );
+
+            setText(
+
+                "rugSimReceivedLabel",
+
+                "TON RECEIVED / ПОЛУЧЕНО TON"
+
+            );
+
+            el("rugSimAmount").value =
+                "10000000";
+
+        }
+
+        presets.forEach((button, index) => {
+
+            const amount = mode === "buy"
+
+                ? buyAmounts[index]
+
+                : sellAmounts[index];
+
+            button.dataset.amount = amount;
+
+            button.textContent = mode === "buy"
+
+                ? amount + " TON"
+
+                : amount / 1000000 + "M RUGGED";
+
+        });
+
+        clearResults();
+
+        setMessage(
+
+            "Enter amount and simulate / " +
+            "Введите сумму и нажмите рассчитать",
+
+            "#aaaaaa"
+
+        );
+
+    }
+
+    // ========================================
+    // SIMULATION ENGINE
+    // ========================================
+
+    function simulate() {
+
+        clearResults();
+
+        hasScenario = false;
+
+        if (!live || live.phase !== 0) {
+
+            setMessage(
+
+                "Live curve unavailable / " +
+                "Кривая недоступна",
+
+                "#ff3333"
+
+            );
+
+            return;
+
+        }
+
+        try {
+
+            const amount = decimalToNano(
+                el("rugSimAmount").value
+            );
+
+            if (amount <= 0n) {
+
+                throw new Error(
+
+                    "Amount must be positive / " +
+                    "Сумма должна быть больше нуля"
+
+                );
+
+            }
+
+            let received = 0n;
+
+            let fee = 0n;
+
+            let newSupply = live.supply;
+
+            let averagePrice = 0n;
+
+            let newReserve = live.raised;
+
+            let spent = amount;
+
+            let refund = 0n;
+
+            // BUY
+
+            if (mode === "buy") {
+
+                fee =
+                    amount * live.buyFee / BASIS;
+
+                let net = amount - fee;
+
+                received = coinsForTons(
+
+                    net,
+
+                    live.supply
+
+                );
+
+                const available =
+                    THRESHOLD - live.supply;
+
+                if (received >= available) {
+
+                    received = available;
+
+                    net = tonsForCoins(
+
+                        available,
+
+                        THRESHOLD
+
+                    );
+
+                    spent = ceilDiv(
+
+                        net * BASIS,
+
+                        BASIS - live.buyFee
+
+                    );
+
+                    if (spent > amount) {
+
+                        spent = amount;
+
+                    }
+
+                    fee =
+                        spent * live.buyFee / BASIS;
+
+                    refund = amount - spent;
+
+                    net = spent - fee;
+
+                }
+
+                if (received <= 0n) {
+
+                    throw new Error(
+
+                        "Amount too small / " +
+                        "Слишком маленькая сумма"
+
+                    );
+
+                }
+
+                newSupply =
+                    live.supply + received;
+
+                newReserve =
+                    live.raised + net;
+
+                averagePrice =
+                    spent * NANO / received;
+
+            }
+
+            // SELL
+
+            else {
+
+                if (amount > live.supply) {
+
+                    throw new Error(
+
+                        "Amount exceeds issued supply / " +
+                        "Количество превышает текущую эмиссию"
+
+                    );
+
+                }
+
+                const gross = tonsForCoins(
+
+                    amount,
+
+                    live.supply
+
+                );
+
+                if (gross > live.raised) {
+
+                    throw new Error(
+
+                        "Insufficient curve reserve / " +
+                        "Недостаточный резерв кривой"
+
+                    );
+
+                }
+
+                fee =
+                    gross * live.sellFee / BASIS;
+
+                received = gross - fee;
+
+                if (received <= 0n) {
+
+                    throw new Error(
+
+                        "Amount too small / " +
+                        "Слишком маленькая сумма"
+
+                    );
+
+                }
+
+                newSupply =
+                    live.supply - amount;
+
+                newReserve =
+                    live.raised - gross;
+
+                averagePrice =
+                    received * NANO / amount;
+
+            }
+
+            // NEW CURVE STATE
+
+            const newPrice =
+                coinPrice(newSupply);
+
+            const newCap =
+                newSupply * newPrice / NANO;
+
+            const newFDV =
+                MAX_SUPPLY * newPrice / NANO;
+
+            const progress =
+
+                Number(newSupply) /
+
+                Number(THRESHOLD) * 100;
+
+            const priceChange =
+                live.price > 0n
+
+                ? (
+
+                    Number(newPrice) /
+
+                    Number(live.price) - 1
+
+                ) * 100
+
+                : null;
+
+            const remaining =
+                THRESHOLD - newSupply;
+
+            const netNeeded = tonsForCoins(
+
+                remaining,
+
+                THRESHOLD
+
+            );
+
+            const grossNeeded =
+                remaining > 0n
+
+                ? ceilDiv(
+
+                    netNeeded * BASIS,
+
+                    BASIS - live.buyFee
+
+                )
+
+                : 0n;
+
+            // STORE SIMULATION
+
+            result = {
+
+                mode,
+                amount,
+                received,
+                fee,
+                spent,
+                refund,
+                newSupply,
+                newPrice,
+                newReserve,
+                averagePrice,
+                newCap,
+                newFDV,
+                progress,
+                priceChange,
+                grossNeeded
+
+            };
+
+            // UPDATE RESULT CARDS
+
+            setText(
+
+                "rugSimReceived",
+
+                formatNano(received, 4) +
+
+                (mode === "buy"
+                    ? " RUGGED"
+                    : " TON")
+
+            );
+
+            setText(
+
+                "rugSimFee",
+
+                formatNano(fee, 6) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimAveragePrice",
+
+                formatPrice(averagePrice)
+
+            );
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                formatPrice(live.price)
+
+            );
+
+            setText(
+
+                "rugSimNewPrice",
+
+                formatPrice(newPrice)
+
+            );
+
+            setText(
+
+                "rugSimPriceChange",
+
+                priceChange === null
+
+                    ? "— %"
+
+                    : (priceChange >= 0 ? "+" : "") +
+
+                      priceChange.toFixed(4) + "%"
+
+            );
+
+            setText(
+
+                "rugSimNewSupply",
+
+                formatNano(newSupply, 2) +
+                " RUGGED"
+
+            );
+
+            setText(
+
+                "rugSimNewCap",
+
+                formatNano(newCap, 4) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimNewFDV",
+
+                formatNano(newFDV, 4) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimProgress",
+
+                progress.toFixed(4) + "%"
+
+            );
+
+            setText(
+
+                "rugSimReserve",
+
+                formatNano(newReserve, 6) +
+                " TON"
+
+            );
+
+            setText(
+
+                "rugSimTonNeeded",
+
+                formatNano(grossNeeded, 4) +
+                " TON"
+
+            );
+
+            el("rugSimPriceChange").style.color =
+
+                priceChange === null
+
+                    ? "#3399ff"
+
+                    : priceChange >= 0
+
+                        ? "#00ff66"
+
+                        : "#ff3333";
+
+            hasScenario = true;
+
+            if (newSupply === THRESHOLD) {
+
+                setMessage(
+
+                    "CURVE LIMIT REACHED / " +
+                    "ДОСТИГНУТ ПОРОГ КРИВОЙ. " +
+
+                    "Estimated unused TON / " +
+                    "Расчётный остаток TON: " +
+
+                    formatNano(refund, 6) +
+
+                    ". Pre-listing model / " +
+                    "Модель до листинга.",
+
+                    "#ffd700"
+
+                );
+
+            } else {
+
+                setMessage(
+
+                    "SIMULATION COMPLETE / " +
+                    "МОДЕЛИРОВАНИЕ ЗАВЕРШЕНО",
+
+                    "#00ff66"
+
+                );
+
+            }
+
+        } catch (error) {
+
+            clearResults();
+
+            setMessage(
+
+                error.message,
+
+                "#ff3333"
+
+            );
+
+        }
+
+    }
+
+    // ========================================
+    // LIVE BLOCKCHAIN DATA
+    // ========================================
+
+    async function updateLive() {
+
+        if (loading) return;
+
+        loading = true;
+
+        enableControls(false);
+
+        setStatus(
+
+            "UPDATING / ОБНОВЛЕНИЕ",
+
+            "#ffaa00"
+
+        );
+
+        try {
+
+            const [bcl, priceData] =
+                await Promise.all([
+
+                    fetchJSON(
+                        API + "get_bcl_data"
+                    ),
+
+                    fetchJSON(
+                        API + "coin_price"
+                    )
+
+                ]);
+
+            const supply = readStack(bcl, 1);
+
+            const threshold = readStack(bcl, 2);
+
+            const reserve = readStack(bcl, 3);
+
+            const buyFee = readStack(bcl, 8);
+
+            const sellFee = readStack(bcl, 9);
+
+            const phase = Number(
+                readStack(bcl, 11)
+            );
+
+            const raised = readStack(bcl, 12);
+
+            const price = readStack(priceData, 0);
+
+            if (
+
+                threshold !== THRESHOLD ||
+
+                threshold + reserve !== MAX_SUPPLY ||
+
+                supply < 0n ||
+
+                supply > MAX_SUPPLY ||
+
+                raised < 0n ||
+
+                price < 0n ||
+
+                buyFee < 0n ||
+
+                sellFee < 0n ||
+
+                buyFee >= BASIS ||
+
+                sellFee >= BASIS ||
+
+                ![0, 1, 2].includes(phase)
+
+            ) {
+
+                throw new Error(
+                    "Invalid contract parameters"
+                );
+
+            }
+
+            if (phase !== 0) {
+
+                live = null;
+
+                clearResults();
+
+                setText(
+
+                    "rugSimCurrentPrice",
+
+                    "— TON"
+
+                );
+
+                setStatus(
+
+                    "CURVE INACTIVE / КРИВАЯ НЕАКТИВНА",
+
+                    "#ffd700"
+
+                );
+
+                setMessage(
+
+                    "Bonding curve simulation unavailable / " +
+                    "Моделирование кривой недоступно",
+
+                    "#ffd700"
+
+                );
+
+                return;
+
+            }
+
+            if (supply > THRESHOLD) {
+
+                throw new Error(
+                    "Invalid curve supply"
+                );
+
+            }
+
+            // VERIFY MATHEMATICAL MODEL
+
+            const expectedPrice =
+                coinPrice(supply);
+
+            const difference =
+                expectedPrice > price
+
+                ? expectedPrice - price
+
+                : price - expectedPrice;
+
+            if (difference > 1n) {
+
+                throw new Error(
+
+                    "Curve price mismatch: " +
+
+                    expectedPrice.toString() +
+
+                    " / " +
+
+                    price.toString()
+
+                );
+
+            }
+
+            live = {
+
+                supply,
+                threshold,
+                reserve,
+                buyFee,
+                sellFee,
+                phase,
+                raised,
+                price
+
+            };
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                formatPrice(price)
+
+            );
+
+            setStatus(
+
+                "LIVE • PRICE VERIFIED / ЦЕНА ПРОВЕРЕНА",
+
+                "#00ff66"
+
+            );
+
+            enableControls(true);
+
+            if (hasScenario) {
+
+                simulate();
+
+            } else {
+
+                setMessage(
+
+                    "SIMULATOR READY / СИМУЛЯТОР ГОТОВ",
+
+                    "#00ff66"
+
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error(
+
+                "RUGGED SCENARIO ENGINE:",
+
+                error
+
+            );
+
+            live = null;
+
+            clearResults();
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                "— TON"
+
+            );
+
+            setStatus(
+
+                "DATA ERROR / ОШИБКА ДАННЫХ",
+
+                "#ff3333"
+
+            );
+
+            setMessage(
+
+                error.message +
+
+                " — RETRY 60 SEC / ПОВТОР 60 СЕК",
+
+                "#ff3333"
+
+            );
+
+            enableControls(false);
+
+        } finally {
+
+            loading = false;
+
+        }
+
+    }
+
+    // ========================================
+    // EVENT LISTENERS
+    // ========================================
+
+    el("rugSimBuy").addEventListener(
+
+        "click",
+
+        () => setMode("buy")
+
+    );
+
+    el("rugSimSell").addEventListener(
+
+        "click",
+
+        () => setMode("sell")
+
+    );
+
+    el("rugSimCalculate").addEventListener(
+
+        "click",
+
+        simulate
+
+    );
+
+    el("rugSimReset").addEventListener(
+
+        "click",
+
+        () => setMode(mode)
+
+    );
+
+    el("rugSimAmount").addEventListener(
+
+        "input",
+
+        () => {
+
+            hasScenario = false;
+
+            clearResults();
+
+        }
+
+    );
+
+    el("rugSimAmount").addEventListener(
+
+        "keydown",
+
+        event => {
+
+            if (event.key === "Enter") {
+
+                simulate();
+
+            }
+
+        }
+
+    );
+
+    document.querySelectorAll(
+
+        "#rugSimSection .rugSimPreset"
+
+    ).forEach(button => {
+
+        button.addEventListener(
+
+            "click",
+
+            () => {
+
+                el("rugSimAmount").value =
+                    button.dataset.amount;
+
+                simulate();
+
+            }
+
+        );
+
+    });
+
+    // ========================================
+    // INTERFACE FOR FUTURE CHART ENGINE
+    // ========================================
+
+    window.RuggedScenarioEngine = {
+
+        getLive: () => live ? { ...live } : null,
+
+        getResult: () => result ? { ...result } : null,
+
+        coinPrice,
+
+        threshold: THRESHOLD,
+
+        nano: NANO
+
+    };
+
+    // ========================================
+    // START ENGINE
+    // ========================================
+
+    enableControls(false);
+
+    setMode("buy");
+
+    updateLive();
+
+    setInterval(
+
+        updateLive,
+
+        REFRESH_INTERVAL
+
+    );
+
+})();
+</script>
+
+<!-- RUGGED SCENARIO ENGINE v1.0 END --> 
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
