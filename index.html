@@ -1204,6 +1204,627 @@ TRUST NOBODY. VERIFY EVERYTHING.
 </section>
 
 <!-- RUGGED BONDING CURVE CHART v1.0 END --> 
+  <!-- RUGGED BONDING CURVE ENGINE v1.0 START -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+<script>
+(function () {
+
+    const CONTRACT =
+        "EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH";
+
+    const API = "https://tonapi.io/v2";
+
+    const NANO = 1000000000;
+
+    const CURVE_TON = 910;
+
+    const THRESHOLD = 800000000;
+
+    const V_TON = CURVE_TON / 3;
+
+    const V_TOKEN = THRESHOLD / 3;
+
+    const K = (4 / 9) * CURVE_TON * THRESHOLD;
+
+    const REFRESH_INTERVAL = 60000;
+
+    let chart = null;
+
+    let loading = false;
+
+    function setText(id, value) {
+
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value;
+        }
+
+    }
+
+    function formatNumber(value, digits = 2) {
+
+        return Number(value).toLocaleString("en-US", {
+            maximumFractionDigits: digits
+        });
+
+    }
+
+    // ORIGINAL BONDING CURVE MATHEMATICS
+
+    function curvePrice(supply) {
+
+        supply = Math.max(
+            0, Math.min(THRESHOLD, supply)
+        );
+
+        const remaining =
+            V_TOKEN + THRESHOLD - supply;
+
+        return K / (remaining * remaining);
+
+    }
+
+    function curveReserve(supply) {
+
+        const remaining =
+            V_TOKEN + THRESHOLD - supply;
+
+        return K / remaining - V_TON;
+
+    }
+
+    function readStack(data, index) {
+
+        if (!data.success || data.exit_code !== 0) {
+
+            throw new Error("Contract method failed");
+
+        }
+
+        const item = data.stack[index];
+
+        if (!item || item.type !== "num") {
+
+            throw new Error("Invalid stack value");
+
+        }
+
+        return BigInt(item.num);
+
+    }
+
+    async function fetchJSON(url) {
+
+        const response = await fetch(url, {
+
+            cache: "no-store",
+
+            signal: AbortSignal.timeout(15000)
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error("HTTP " + response.status);
+
+        }
+
+        return await response.json();
+
+    }
+
+    // BUILD MATHEMATICAL CURVE
+
+    function buildCurve() {
+
+        const points = [];
+
+        for (let i = 0; i <= 200; i++) {
+
+            const supply = THRESHOLD * i / 200;
+
+            points.push({
+
+                x: supply,
+
+                y: curvePrice(supply)
+
+            });
+
+        }
+
+        return points;
+
+    }
+
+    // CREATE INTERACTIVE CHART
+
+    function renderChart(supply, price, phase) {
+
+        const canvas =
+            document.getElementById("rugCurveCanvas");
+
+        const curvePoints = buildCurve();
+
+        const currentPoint = phase === 0
+
+            ? [{ x: supply, y: price }]
+
+            : [];
+
+        const endPoint = [{
+
+            x: THRESHOLD,
+
+            y: curvePrice(THRESHOLD)
+
+        }];
+
+        if (chart) {
+
+            chart.data.datasets[0].data = curvePoints;
+
+            chart.data.datasets[1].data = currentPoint;
+
+            chart.data.datasets[2].data = endPoint;
+
+            chart.update("none");
+
+            return;
+
+        }
+
+        chart = new Chart(canvas, {
+
+            type: "line",
+
+            data: {
+
+                datasets: [
+
+                    {
+
+                        label: "Bonding Curve / Кривая",
+
+                        data: curvePoints,
+
+                        borderColor: "#ff2222",
+
+                        backgroundColor:
+                            "rgba(255,34,34,0.12)",
+
+                        borderWidth: 3,
+
+                        pointRadius: 0,
+
+                        pointHoverRadius: 5,
+
+                        fill: true,
+
+                        tension: 0
+
+                    },
+
+                    {
+
+                        label:
+                            "Current Position / Текущая позиция",
+
+                        data: currentPoint,
+
+                        borderColor: "#00ff66",
+
+                        backgroundColor: "#00ff66",
+
+                        pointRadius: 8,
+
+                        pointHoverRadius: 11,
+
+                        showLine: false
+
+                    },
+
+                    {
+
+                        label:
+                            "Curve End / Завершение",
+
+                        data: endPoint,
+
+                        borderColor: "#ffd700",
+
+                        backgroundColor: "#ffd700",
+
+                        pointRadius: 8,
+
+                        pointHoverRadius: 11,
+
+                        showLine: false
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: false,
+
+                interaction: {
+
+                    mode: "nearest",
+
+                    intersect: false
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        display: false
+
+                    },
+
+                    tooltip: {
+
+                        backgroundColor: "#111111",
+
+                        titleColor: "#ffffff",
+
+                        bodyColor: "#ffffff",
+
+                        borderColor: "#ff3333",
+
+                        borderWidth: 1,
+
+                        callbacks: {
+
+                            title: function(items) {
+
+                                return formatNumber(
+                                    items[0].parsed.x, 0
+                                ) + " RUGGED";
+
+                            },
+
+                            label: function(context) {
+
+                                return context.dataset.label
+                                    + ": "
+                                    + context.parsed.y.toFixed(9)
+                                    + " TON";
+
+                            }
+
+                        }
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        type: "linear",
+
+                        min: 0,
+
+                        max: THRESHOLD,
+
+                        title: {
+
+                            display: true,
+
+                            text: "SUPPLY / ЭМИССИЯ",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            maxTicksLimit: 9,
+
+                            callback: function(value) {
+
+                                return value / 1000000 + "M";
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color: "rgba(255,255,255,0.07)"
+
+                        }
+
+                    },
+
+                    y: {
+
+                        beginAtZero: true,
+
+                        title: {
+
+                            display: true,
+
+                            text: "PRICE / ЦЕНА (TON)",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            callback: function(value) {
+
+                                return Number(value).toFixed(7);
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color: "rgba(255,255,255,0.07)"
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+    // LIVE BLOCKCHAIN DATA
+
+    async function updateCurve() {
+
+        if (loading) return;
+
+        loading = true;
+
+        const status =
+            document.getElementById("rugCurveStatus");
+
+        status.style.color = "#ffaa00";
+
+        status.textContent =
+            "UPDATING / ОБНОВЛЕНИЕ";
+
+        try {
+
+            const [bcl, priceData] = await Promise.all([
+
+                fetchJSON(
+                    API + "/blockchain/accounts/" +
+                    CONTRACT + "/methods/get_bcl_data"
+                ),
+
+                fetchJSON(
+                    API + "/blockchain/accounts/" +
+                    CONTRACT + "/methods/coin_price"
+                )
+
+            ]);
+
+            const supplyRaw = readStack(bcl, 1);
+
+            const thresholdRaw = readStack(bcl, 2);
+
+            const phase = Number(readStack(bcl, 11));
+
+            const buyFee = Number(readStack(bcl, 8));
+
+            const priceRaw = readStack(priceData, 0);
+
+            const supply = Number(supplyRaw) / NANO;
+
+            const threshold =
+                Number(thresholdRaw) / NANO;
+
+            const price = Number(priceRaw) / NANO;
+
+            if (
+
+                threshold !== THRESHOLD ||
+
+                supply < 0 ||
+
+                supply > 1000000000 ||
+
+                ![0, 1, 2].includes(phase) ||
+
+                buyFee < 0 ||
+
+                buyFee >= 10000 ||
+
+                price < 0
+
+            ) {
+
+                throw new Error("Invalid curve parameters");
+
+            }
+
+            // VERIFY CONTRACT PRICE
+
+            const modelPrice = curvePrice(supply);
+
+            const modelPriceNano =
+                Math.floor(modelPrice * NANO);
+
+            if (
+
+                phase === 0 &&
+
+                supply > 0 &&
+
+                Math.abs(
+                    modelPriceNano - Number(priceRaw)
+                ) > 1
+
+            ) {
+
+                throw new Error("Curve price mismatch");
+
+            }
+
+            // CURVE END CALCULATIONS
+
+            const endPrice = curvePrice(THRESHOLD);
+
+            const remaining = phase === 0
+
+                ? Math.max(0, THRESHOLD - supply)
+
+                : 0;
+
+            const netTonNeeded = phase === 0
+
+                ? Math.max(
+
+                    0,
+
+                    curveReserve(THRESHOLD) -
+                    curveReserve(
+                        Math.min(supply, THRESHOLD)
+                    )
+
+                )
+
+                : 0;
+
+            // INCLUDE BUY FEE
+
+            const grossTonNeeded =
+                netTonNeeded / (1 - buyFee / 10000);
+
+            const endCap = THRESHOLD * endPrice;
+
+            const multiplier = price > 0
+
+                ? endPrice / price
+
+                : 0;
+
+            // UPDATE CARDS
+
+            setText(
+
+                "rugCurveCurrentPrice",
+
+                phase === 0
+
+                    ? price.toFixed(9) + " TON"
+
+                    : "— TON"
+
+            );
+
+            setText(
+
+                "rugCurveEndPrice",
+
+                endPrice.toFixed(9) + " TON"
+
+            );
+
+            setText(
+
+                "rugCurveMultiplier",
+
+                phase === 0 && price > 0
+
+                    ? multiplier.toFixed(2) + "x"
+
+                    : "— x"
+
+            );
+
+            setText(
+
+                "rugCurveRemaining",
+
+                formatNumber(remaining, 2) + " RUGGED"
+
+            );
+
+            setText(
+
+                "rugCurveTonNeeded",
+
+                formatNumber(grossTonNeeded, 4) + " TON"
+
+            );
+
+            setText(
+
+                "rugCurveEndCap",
+
+                formatNumber(endCap, 2) + " TON"
+
+            );
+
+            renderChart(supply, price, phase);
+
+            status.style.color = "#00ff66";
+
+            status.textContent = phase === 0
+
+                ? "LIVE • CURVE VERIFIED / КРИВАЯ ПРОВЕРЕНА"
+
+                : "CURVE COMPLETE / КРИВАЯ ЗАВЕРШЕНА";
+
+        } catch (error) {
+
+            console.error(
+                "RUGGED CURVE ENGINE:", error
+            );
+
+            status.style.color = "#ff3333";
+
+            status.textContent =
+
+                "DATA ERROR / ОШИБКА ДАННЫХ — " +
+
+                "RETRY 60 SEC / ПОВТОР 60 СЕК";
+
+        } finally {
+
+            loading = false;
+
+        }
+
+    }
+
+    updateCurve();
+
+    setInterval(updateCurve, REFRESH_INTERVAL);
+
+})();
+</script>
+
+<!-- RUGGED BONDING CURVE ENGINE v1.0 END -->  
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
