@@ -3830,7 +3830,615 @@ TRUST NOBODY. VERIFY EVERYTHING.
 })();
 </script>
 
-<!-- RUGGED SCENARIO ENGINE v1.0 END --> 
+<!-- RUGGED SCENARIO ENGINE v1.0 END -->
+ <!-- RUGGED SCENARIO CHART ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const engine = window.RuggedScenarioEngine;
+
+    const canvas =
+        document.getElementById("rugSimCanvas");
+
+    if (!engine || !canvas) {
+
+        console.error(
+            "RUGGED: Scenario engine unavailable"
+        );
+
+        return;
+
+    }
+
+    if (typeof Chart === "undefined") {
+
+        console.error(
+            "RUGGED: Chart.js unavailable"
+        );
+
+        return;
+
+    }
+
+    const NANO = Number(engine.nano);
+
+    const THRESHOLD = engine.threshold;
+
+    const MAX_X =
+        Number(THRESHOLD) / NANO;
+
+    let chart = null;
+
+    let lastState = "";
+
+    // ========================================
+    // NUMBER FORMATTING
+    // ========================================
+
+    function formatSupply(value) {
+
+        return Number(value).toLocaleString(
+
+            "en-US",
+
+            {
+                maximumFractionDigits: 2
+            }
+
+        );
+
+    }
+
+    function formatPrice(value) {
+
+        return Number(value).toFixed(9);
+
+    }
+
+    // ========================================
+    // MATHEMATICAL CURVE
+    // ========================================
+
+    function buildCurve() {
+
+        const points = [];
+
+        const steps = 400n;
+
+        for (let i = 0n; i <= steps; i++) {
+
+            const supply =
+                THRESHOLD * i / steps;
+
+            // Initial mathematical price.
+            // Contract getter returns zero
+            // when issued supply is zero.
+
+            const price = engine.coinPrice(
+
+                supply === 0n
+                    ? 1n
+                    : supply
+
+            );
+
+            points.push({
+
+                x: Number(supply) / NANO,
+
+                y: Number(price) / NANO
+
+            });
+
+        }
+
+        return points;
+
+    }
+
+    const curvePoints = buildCurve();
+
+    const endPoint = {
+
+        x: MAX_X,
+
+        y: Number(
+
+            engine.coinPrice(THRESHOLD)
+
+        ) / NANO
+
+    };
+
+    // ========================================
+    // CHART INITIALIZATION
+    // ========================================
+
+    function createChart() {
+
+        chart = new Chart(canvas, {
+
+            type: "line",
+
+            data: {
+
+                datasets: [
+
+                    // RED MATHEMATICAL CURVE
+
+                    {
+
+                        label:
+                            "Bonding Curve / Кривая",
+
+                        data: curvePoints,
+
+                        borderColor: "#ff3333",
+
+                        backgroundColor:
+                            "rgba(255,51,51,0.10)",
+
+                        borderWidth: 3,
+
+                        pointRadius: 0,
+
+                        pointHoverRadius: 5,
+
+                        pointHitRadius: 10,
+
+                        fill: true,
+
+                        tension: 0,
+
+                        order: 4
+
+                    },
+
+                    // GREEN LIVE POSITION
+
+                    {
+
+                        label:
+                            "Current Position / Текущая позиция",
+
+                        data: [],
+
+                        borderColor: "#00ff66",
+
+                        backgroundColor: "#00ff66",
+
+                        pointRadius: 7,
+
+                        pointHoverRadius: 10,
+
+                        pointHitRadius: 15,
+
+                        pointBorderWidth: 2,
+
+                        showLine: false,
+
+                        order: 2
+
+                    },
+
+                    // GOLD CURVE END
+
+                    {
+
+                        label:
+                            "Curve End / Завершение",
+
+                        data: [endPoint],
+
+                        borderColor: "#ffd700",
+
+                        backgroundColor: "#ffd700",
+
+                        pointRadius: 7,
+
+                        pointHoverRadius: 10,
+
+                        pointHitRadius: 15,
+
+                        pointBorderWidth: 2,
+
+                        showLine: false,
+
+                        order: 3
+
+                    },
+
+                    // BLUE SIMULATED POSITION
+
+                    {
+
+                        label:
+                            "Simulated Position / После сделки",
+
+                        data: [],
+
+                        borderColor: "#3399ff",
+
+                        backgroundColor: "#3399ff",
+
+                        pointRadius: 9,
+
+                        pointHoverRadius: 12,
+
+                        pointHitRadius: 18,
+
+                        pointBorderColor: "#ffffff",
+
+                        pointBorderWidth: 2,
+
+                        showLine: false,
+
+                        order: 0
+
+                    },
+
+                    // DASHED SCENARIO CONNECTION
+
+                    {
+
+                        label:
+                            "Scenario Movement / Движение",
+
+                        data: [],
+
+                        borderColor: "#3399ff",
+
+                        borderWidth: 2,
+
+                        borderDash: [6, 6],
+
+                        pointRadius: 0,
+
+                        pointHoverRadius: 0,
+
+                        fill: false,
+
+                        tension: 0,
+
+                        order: 1
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: {
+
+                    duration: 350
+
+                },
+
+                layout: {
+
+                    padding: {
+
+                        top: 15,
+
+                        right: 15,
+
+                        bottom: 5,
+
+                        left: 5
+
+                    }
+
+                },
+
+                interaction: {
+
+                    mode: "nearest",
+
+                    intersect: false
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        display: false
+
+                    },
+
+                    tooltip: {
+
+                        enabled: true,
+
+                        backgroundColor: "#111111",
+
+                        titleColor: "#ffffff",
+
+                        bodyColor: "#ffffff",
+
+                        borderColor: "#ff3333",
+
+                        borderWidth: 1,
+
+                        padding: 10,
+
+                        filter: function (item) {
+
+                            return item.datasetIndex !== 4;
+
+                        },
+
+                        callbacks: {
+
+                            title: function (items) {
+
+                                if (!items.length) {
+
+                                    return "";
+
+                                }
+
+                                return formatSupply(
+
+                                    items[0].parsed.x
+
+                                ) + " RUGGED";
+
+                            },
+
+                            label: function (item) {
+
+                                return item.dataset.label +
+
+                                    ": " +
+
+                                    formatPrice(
+
+                                        item.parsed.y
+
+                                    ) +
+
+                                    " TON";
+
+                            }
+
+                        }
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        type: "linear",
+
+                        min: 0,
+
+                        max: MAX_X,
+
+                        title: {
+
+                            display: true,
+
+                            text: "SUPPLY / ЭМИССИЯ",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            maxTicksLimit: 9,
+
+                            callback: function (value) {
+
+                                return value / 1000000 + "M";
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color:
+                                "rgba(255,255,255,0.07)"
+
+                        }
+
+                    },
+
+                    y: {
+
+                        min: 0,
+
+                        suggestedMax: 0.000008,
+
+                        title: {
+
+                            display: true,
+
+                            text: "PRICE / ЦЕНА (TON)",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            maxTicksLimit: 9,
+
+                            callback: function (value) {
+
+                                return Number(value)
+                                    .toFixed(7);
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color:
+                                "rgba(255,255,255,0.07)"
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+    // ========================================
+    // LIVE AND SIMULATED POSITIONS
+    // ========================================
+
+    function updateChart() {
+
+        if (!chart) return;
+
+        const live = engine.getLive();
+
+        const result = live
+            ? engine.getResult()
+            : null;
+
+        const state = [
+
+            live
+                ? live.supply.toString()
+                : "none",
+
+            live
+                ? live.price.toString()
+                : "none",
+
+            result
+                ? result.mode
+                : "none",
+
+            result
+                ? result.newSupply.toString()
+                : "none",
+
+            result
+                ? result.newPrice.toString()
+                : "none"
+
+        ].join("|");
+
+        if (state === lastState) return;
+
+        lastState = state;
+
+        // CLEAR OLD POSITIONS
+
+        chart.data.datasets[1].data = [];
+
+        chart.data.datasets[3].data = [];
+
+        chart.data.datasets[4].data = [];
+
+        // GREEN CURRENT POSITION
+
+        if (live) {
+
+            const currentPoint = {
+
+                x: Number(live.supply) / NANO,
+
+                y: Number(live.price) / NANO
+
+            };
+
+            chart.data.datasets[1].data = [
+
+                currentPoint
+
+            ];
+
+            // BLUE SIMULATED POSITION
+
+            if (result) {
+
+                const simulatedPoint = {
+
+                    x: Number(
+                        result.newSupply
+                    ) / NANO,
+
+                    y: Number(
+                        result.newPrice
+                    ) / NANO
+
+                };
+
+                chart.data.datasets[3].data = [
+
+                    simulatedPoint
+
+                ];
+
+                // CONNECTION BETWEEN POSITIONS
+
+                chart.data.datasets[4].data = [
+
+                    currentPoint,
+
+                    simulatedPoint
+
+                ];
+
+            }
+
+        }
+
+        chart.update();
+
+    }
+
+    // ========================================
+    // START GRAPH ENGINE
+    // ========================================
+
+    createChart();
+
+    updateChart();
+
+    // Local synchronization only.
+    // No additional blockchain API requests.
+
+    setInterval(
+
+        updateChart,
+
+        250
+
+    );
+
+})();
+</script>
+
+<!-- RUGGED SCENARIO CHART ENGINE v1.0 END -->   
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
