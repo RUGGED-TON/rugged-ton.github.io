@@ -4233,7 +4233,37 @@ enableControls(true);
 setMode("buy");
 
 updateLive();
-    setInterval(function () {
+   setInterval(function () {
+
+    const systemReady = Boolean(
+        window.RuggedSystem &&
+        window.RuggedSystem.isLive()
+    );
+
+    if (!systemReady) {
+
+        enableControls(false);
+
+        live = null;
+
+        clearResults();
+
+        setText("rugSimCurrentPrice", "— TON");
+
+        setStatus(
+            "PROTECTION ACTIVE / ЗАЩИТА АКТИВНА",
+            "#ffd700"
+        );
+
+        setMessage(
+            "Waiting for verified data / " +
+            "Ожидание проверенных данных",
+            "#ffd700"
+        );
+
+        return;
+
+    }
 
     enableControls(!loading);
 
