@@ -658,6 +658,305 @@ TRUST NOBODY. VERIFY EVERYTHING.
 </section>
 
 <!-- RUGGED LIVE STATISTICS END -->
+ <!-- RUGGED LIVE STATISTICS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    const CONTRACT =
+        "EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH";
+
+    const API = "https://tonapi.io/v2";
+
+    const REFRESH_INTERVAL = 60000;
+
+    const NANO = 1000000000;
+
+    let loading = false;
+
+    function setText(id, value) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.textContent = value;
+        }
+    }
+
+    function formatNumber(value, digits = 2) {
+        return Number(value).toLocaleString("en-US", {
+            maximumFractionDigits: digits
+        });
+    }
+
+    function readStack(data, index) {
+
+        if (!data.success || data.exit_code !== 0) {
+            throw new Error("Contract method failed");
+        }
+
+        const item = data.stack[index];
+
+        if (!item || item.type !== "num") {
+            throw new Error("Invalid stack value");
+        }
+
+        return BigInt(item.num);
+    }
+
+    async function fetchJSON(url) {
+
+        const response = await fetch(url, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(15000)
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        return await response.json();
+    }
+
+    async function updateRuggedStatistics() {
+
+        if (loading) return;
+
+        loading = true;
+
+        const status =
+            document.getElementById("rugStatsStatus");
+
+        const button =
+            document.getElementById("rugStatsRefresh");
+
+        const progressBar =
+            document.getElementById("rugProgressBar");
+
+        button.disabled = true;
+
+        status.style.color = "#ffaa00";
+
+        status.textContent =
+            "UPDATING / ОБНОВЛЕНИЕ";
+
+        try {
+
+            const [bcl, priceData, jetton] =
+                await Promise.all([
+
+                    fetchJSON(
+                        API + "/blockchain/accounts/" +
+                        CONTRACT + "/methods/get_bcl_data"
+                    ),
+
+                    fetchJSON(
+                        API + "/blockchain/accounts/" +
+                        CONTRACT + "/methods/coin_price"
+                    ),
+
+                    fetchJSON(
+                        API + "/jettons/" + CONTRACT
+                    )
+
+                ]);
+
+            // BONDING CURVE DATA
+
+            const supplyRaw = readStack(bcl, 1);
+
+            const thresholdRaw = readStack(bcl, 2);
+
+            const reserveRaw = readStack(bcl, 3);
+
+            const phase = Number(readStack(bcl, 11));
+
+            const raisedRaw = readStack(bcl, 12);
+
+            const priceRaw = readStack(priceData, 0);
+
+            const maxSupplyRaw =
+                thresholdRaw + reserveRaw;
+
+            if (
+                supplyRaw < 0n ||
+                thresholdRaw <= 0n ||
+                reserveRaw < 0n ||
+                raisedRaw < 0n ||
+                priceRaw < 0n ||
+                ![0, 1, 2].includes(phase) ||
+                !Number.isSafeInteger(jetton.holders_count) ||
+                jetton.holders_count < 0
+            ) {
+                throw new Error("Invalid token data");
+            }
+
+            // CONVERT NANO VALUES
+
+            const supply = Number(supplyRaw) / NANO;
+
+            const maxSupply =
+                Number(maxSupplyRaw) / NANO;
+
+            const raised = Number(raisedRaw) / NANO;
+
+            const price = Number(priceRaw) / NANO;
+
+            const holders = jetton.holders_count;
+
+            // MARKET CAP AND FDV
+
+            const marketCap = supply * price;
+
+            const fdv = maxSupply * price;
+
+            // BONDING CURVE PROGRESS
+
+            let progress =
+                Number(supplyRaw * 1000000n /
+                thresholdRaw) / 10000;
+
+            progress = Math.max(
+                0, Math.min(100, progress)
+            );
+
+            if (phase === 1 || phase === 2) {
+                progress = 100;
+            }
+
+            // UPDATE LIVE STATISTICS
+
+            if (phase === 0) {
+
+                setText(
+                    "rugPrice",
+                    price.toFixed(9) + " TON"
+                );
+
+                setText(
+                    "rugMarketCap",
+                    formatNumber(marketCap, 4) + " TON"
+                );
+
+                setText(
+                    "rugFDV",
+                    formatNumber(fdv, 4) + " TON"
+                );
+
+            } else {
+
+                setText("rugPrice", "— TON");
+
+                setText("rugMarketCap", "—");
+
+                setText("rugFDV", "—");
+
+            }
+
+            setText(
+                "rugHolders",
+                formatNumber(holders, 0)
+            );
+
+            setText(
+                "rugSupply",
+                formatNumber(supply, 2) + " RUGGED"
+            );
+
+            setText(
+                "rugRaised",
+                formatNumber(raised, 6) + " TON"
+            );
+
+            setText(
+                "rugProgress",
+                progress.toFixed(4) + "%"
+            );
+
+            progressBar.style.width =
+                progress + "%";
+
+            // CONTRACT PHASE
+
+            const phases = {
+
+                0: "BONDING CURVE / ТОРГОВЛЯ",
+
+                1: "PENDING DEX / ОЖИДАНИЕ DEX",
+
+                2: "LISTED PHASE / ФАЗА ЛИСТИНГА"
+
+            };
+
+            status.style.color = "#00ff66";
+
+            status.textContent =
+                "LIVE • " + phases[phase];
+
+            setText(
+                "rugStatsTime",
+                new Date().toLocaleString()
+            );
+
+            setText(
+                "rugStatsNote",
+
+                phase === 0
+
+                ? "Source: TON Blockchain / " +
+                  "Источник: блокчейн TON. " +
+                  "Curve price, estimated market cap / " +
+                  "Цена кривой, расчётная капитализация."
+
+                : "DEX price required / " +
+                  "Требуется цена с DEX."
+
+            );
+
+        } catch (error) {
+
+            console.error(
+                "RUGGED LIVE STATISTICS:", error
+            );
+
+            status.style.color = "#ff3333";
+
+            status.textContent =
+                "API ERROR / ОШИБКА API";
+
+            setText(
+                "rugStatsNote",
+                "Data may be outdated. Retry in 60 sec. / " +
+                "Данные могут быть устаревшими. " +
+                "Повтор через 60 сек."
+            );
+
+        } finally {
+
+            loading = false;
+
+            button.disabled = false;
+
+        }
+
+    }
+
+    document.getElementById(
+        "rugStatsRefresh"
+    ).addEventListener(
+        "click",
+        updateRuggedStatistics
+    );
+
+    updateRuggedStatistics();
+
+    setInterval(
+        updateRuggedStatistics,
+        REFRESH_INTERVAL
+    );
+
+})();
+</script>
+
+<!-- RUGGED LIVE STATISTICS ENGINE v1.0 END -->   
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
