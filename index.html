@@ -2850,46 +2850,11 @@ TRUST NOBODY. VERIFY EVERYTHING.
     // TON API
     // ========================================
 
-    async function fetchJSON(url) {
+   async function fetchJSON(url) {
 
-        const controller =
-            new AbortController();
+    return await window.RuggedCore.fetchJSON(url);
 
-        const timeout = setTimeout(
-
-            () => controller.abort(),
-
-            15000
-
-        );
-
-        try {
-
-            const response = await fetch(url, {
-
-                cache: "no-store",
-
-                signal: controller.signal
-
-            });
-
-            if (!response.ok) {
-
-                throw new Error(
-                    "HTTP " + response.status
-                );
-
-            }
-
-            return await response.json();
-
-        } finally {
-
-            clearTimeout(timeout);
-
-        }
-
-    }
+}
 
     function readStack(data, index) {
 
