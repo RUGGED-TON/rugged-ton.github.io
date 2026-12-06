@@ -408,7 +408,20 @@
         sources.textContent =
             "Data sources / Источники данных: " +
             fresh.length + " / 4";
+const stale = cache.some(
+    entry => entry.ageSeconds >= 90
+);
 
+if (fresh.length < 4 && stale) {
+
+    status.textContent =
+        "● STALE DATA / УСТАРЕВШИЕ ДАННЫЕ";
+
+    status.style.color = "#ffcc00";
+
+    return;
+
+}
         if (fresh.length < 4) {
 
     status.textContent =
