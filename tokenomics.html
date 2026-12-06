@@ -197,12 +197,12 @@
 
     }
 
-    async function fetchJSON(url) {
+   async function fetchJSON(url, force = false) {
 
         const saved = cache.get(url);
 
         if (
-            saved &&
+          !force && saved &&
             Date.now() - saved.time < CACHE_TTL
         ) {
 
@@ -518,8 +518,8 @@ function stack(d,i){if(!d.success||d.exit_code!==0||d.stack?.[i]?.type!=="num")t
 function status(t,c){el("tokenStatus").textContent=t;el("tokenStatus").style.color=c;}
 let loading=false,last=0;
 function clear(){ids.forEach(id=>set(id,"—"));}
-async function update(){if(loading)return;loading=true;el("tokenRefresh").disabled=true;status("UPDATING / ОБНОВЛЕНИЕ","#00aaff");try{
-const [b,j]=await Promise.all([RuggedCore.fetchJSON(api+"/blockchain/accounts/"+address+"/methods/get_bcl_data"),RuggedCore.fetchJSON(api+"/jettons/"+address)]);
+async function update(force = false){if(loading)return;loading=true;el("tokenRefresh").disabled=true;status("UPDATING / ОБНОВЛЕНИЕ","#00aaff");try{
+const [b,j]=await Promise.all([RuggedCore.fetchJSON(api+"/blockchain/accounts/"+address+"/methods/get_bcl_data",force===true),RuggedCore.fetchJSON(api+"/jettons/"+address,force===true)]);
 const supply=stack(b,1),threshold=stack(b,2),reserve=stack(b,3),buy=stack(b,8),sell=stack(b,9),phase=stack(b,11);
 if(threshold!==800000000000000000n||reserve!==200000000000000000n||supply<0n||supply>threshold+reserve||buy<0n||buy>10000n||sell<0n||sell>10000n||![0n,1n,2n].includes(phase)||(phase===0n&&supply>threshold)||!Number.isSafeInteger(j.holders_count)||j.holders_count<0||navigator.onLine===false)throw Error("Invalid token data");
 set("max",fmt(threshold+reserve));set("supply",fmt(supply));set("remaining",phase===0n?fmt(threshold-supply):"0 RUGGED");set("holders",j.holders_count.toLocaleString("en-US"));set("buy",Number(buy)/100+"%");set("sell",Number(sell)/100+"%");
@@ -527,5 +527,5 @@ last=Math.min(...RuggedCore.getCacheStatus().map(e=>Date.parse(e.updated)));el("
 }catch(e){clear();last=0;status("DATA ERROR / ОШИБКА ДАННЫХ","#ff3333");console.error(e);}finally{loading=false;el("tokenRefresh").disabled=false;}}
 function protect(){if(!navigator.onLine||last&&Date.now()-last>=90000){clear();status(!navigator.onLine?"OFFLINE / НЕТ ПОДКЛЮЧЕНИЯ":"STALE DATA / УСТАРЕВШИЕ ДАННЫЕ","#ffcc00");}}
 function select(e){el("allocationDetail").textContent=e.currentTarget.dataset.allocation==="curve"?"800,000,000 RUGGED — 80% — Bonding Curve / Кривая":"200,000,000 RUGGED — 20% — Liquidity allocation / Резерв ликвидности";}
-document.querySelectorAll("[data-allocation]").forEach(e=>{e.addEventListener("click",select);if(e.tagName.toLowerCase()==="circle")e.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(ev);}});});el("tokenRefresh").addEventListener("click",update);window.addEventListener("online",update);window.addEventListener("offline",protect);update();setInterval(update,60000);setInterval(protect,1000);
+document.querySelectorAll("[data-allocation]").forEach(e=>{e.addEventListener("click",select);if(e.tagName.toLowerCase()==="circle")e.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(ev);}});});el("tokenRefresh").addEventListener("click",()=>update(true));window.addEventListener("online",update);window.addEventListener("offline",protect);update();setInterval(update,60000);setInterval(protect,1000);
 })();</script></body></html>
