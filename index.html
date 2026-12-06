@@ -396,7 +396,7 @@ window.RuggedSystem = {
         }
 
         const fresh = core.getCacheStatus().filter(
-            entry => entry.fresh
+           entry => entry.ageSeconds < 90
         );
 
         return fresh.length === 4;
@@ -413,7 +413,7 @@ window.RuggedSystem = {
         const cache = core.getCacheStatus();
 
         const fresh = cache.filter(
-            entry => entry.fresh
+            entry => entry.ageSeconds < 90
         );
 
         const status =
