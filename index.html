@@ -3194,7 +3194,15 @@ TRUST NOBODY. VERIFY EVERYTHING.
     // CONTROLS
     // ========================================
 
-    function enableControls(enabled) {
+   function enableControls(enabled) {
+
+    enabled = Boolean(
+        enabled &&
+        window.RuggedSystem &&
+        window.RuggedSystem.isLive() &&
+        live &&
+        live.phase === 0
+    );
 
         [
 
@@ -4220,6 +4228,16 @@ enableControls(true);
 
     // ========================================
     // START ENGINE
+    enableControls(false);
+
+setMode("buy");
+
+updateLive();
+    setInterval(function () {
+
+    enableControls(!loading);
+
+}, 1000);
     // ========================================
 
     enableControls(false);
