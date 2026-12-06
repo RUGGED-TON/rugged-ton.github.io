@@ -1,1 +1,3161 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RUGGED TON — Simulator</title>
+    <style>
+        body {
+            background-color: #080808;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+        }
+        h1 {
+            color: #ff2020;
+            font-size: 60px;
+        }
+        h2 {
+            color: #ff2020;
+        }
+        p {
+            font-size: 20px;
+            line-height: 1.6;
+        }
+        a {
+            display: inline-block;
+            background: #cc0000;
+            color: white;
+            padding: 15px 25px;
+            margin: 10px;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+    </style>
+<!-- RUGGED CORE DATA ENGINE v1.1 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const CACHE_TTL = 55000;
+    const REQUEST_TIMEOUT = 30000;
+    const MAX_RETRIES = 1;
+    const RETRY_DELAY = 2000;
+    const RATE_LIMIT_DELAY = 5000;
+
+    const cache = new Map();
+    const pending = new Map();
+
+    const metrics = {
+        requests: 0,
+        cacheHits: 0,
+        sharedRequests: 0,
+        errors: 0,
+        retries: 0,
+        timeouts: 0,
+        rateLimits: 0,
+        recoveries: 0
+    };
+
+    let rateLimitUntil = 0;
+
+    function sleep(ms) {
+        return new Promise(resolve =>
+            setTimeout(resolve, ms)
+        );
+    }
+
+    async function requestJSON(url) {
+
+        const wait = rateLimitUntil - Date.now();
+
+        if (wait > 0) {
+            await sleep(wait);
+        }
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+            () => controller.abort(),
+            REQUEST_TIMEOUT
+        );
+
+        metrics.requests++;
+
+        try {
+
+            const response = await fetch(url, {
+                cache: "no-store",
+                signal: controller.signal
+            });
+
+            if (!response.ok) {
+
+                const error = new Error(
+                    "HTTP " + response.status
+                );
+
+                error.status = response.status;
+
+                if (response.status === 429) {
+
+                    metrics.rateLimits++;
+
+                    const header =
+                        response.headers.get("Retry-After");
+
+                    let delay = RATE_LIMIT_DELAY;
+
+                    if (header !== null) {
+
+                        const seconds = Number(header);
+
+                        if (Number.isFinite(seconds)) {
+
+                            delay = Math.max(
+                                delay,
+                                seconds * 1000
+                            );
+
+                        } else {
+
+                            const date = Date.parse(header);
+
+                            if (Number.isFinite(date)) {
+
+                                delay = Math.max(
+                                    delay,
+                                    date - Date.now()
+                                );
+
+                            }
+                        }
+                    }
+
+                    rateLimitUntil = Math.max(
+                        rateLimitUntil,
+                        Date.now() + delay
+                    );
+
+                }
+
+                throw error;
+
+            }
+
+            const data = await response.json();
+
+            if (
+                !data ||
+                typeof data !== "object" ||
+                data.success === false ||
+                (
+                    typeof data.exit_code === "number" &&
+                    data.exit_code !== 0
+                )
+            ) {
+
+                throw new Error(
+                    "Invalid API or contract response"
+                );
+
+            }
+
+            return data;
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+                metrics.timeouts++;
+            }
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timeout);
+
+        }
+
+    }
+
+    function canRetry(error) {
+
+        return (
+            error.name === "AbortError" ||
+            error instanceof TypeError ||
+            error.status === 408 ||
+            error.status === 429 ||
+            (
+                error.status >= 500 &&
+                error.status <= 599
+            )
+        );
+
+    }
+
+    async function fetchJSON(url) {
+
+        const saved = cache.get(url);
+
+        if (
+            saved &&
+            Date.now() - saved.time < CACHE_TTL
+        ) {
+
+            metrics.cacheHits++;
+
+            return saved.data;
+
+        }
+
+        if (pending.has(url)) {
+
+            metrics.sharedRequests++;
+
+            return pending.get(url);
+
+        }
+
+        const request = (async function () {
+
+            for (
+                let attempt = 0;
+                attempt <= MAX_RETRIES;
+                attempt++
+            ) {
+
+                try {
+
+                    const data =
+                        await requestJSON(url);
+
+                    cache.set(url, {
+                        data,
+                        time: Date.now()
+                    });
+
+                    if (attempt > 0) {
+                        metrics.recoveries++;
+                    }
+
+                    return data;
+
+                } catch (error) {
+
+                    if (
+                        attempt >= MAX_RETRIES ||
+                        !canRetry(error)
+                    ) {
+
+                        metrics.errors++;
+
+                        throw error;
+
+                    }
+
+                    metrics.retries++;
+
+                    await sleep(RETRY_DELAY);
+
+                }
+
+            }
+
+        })();
+
+        pending.set(url, request);
+
+        try {
+
+            return await request;
+
+        } finally {
+
+            pending.delete(url);
+
+        }
+
+    }
+
+    window.RuggedCore = {
+
+        version: "1.1",
+
+        fetchJSON,
+
+        getMetrics: () => ({ ...metrics }),
+
+        getCacheStatus: () =>
+            Array.from(cache.entries()).map(
+                ([url, entry]) => ({
+
+                    url,
+
+                    ageSeconds: Math.floor(
+                        (Date.now() - entry.time) / 1000
+                    ),
+
+                    fresh:
+                        Date.now() - entry.time < CACHE_TTL,
+
+                    updated:
+                        new Date(entry.time).toISOString()
+
+                })
+            )
+
+    };
+
+    console.info(
+        "RUGGED CORE DATA ENGINE v1.1 READY"
+    );
+
+})();
+</script>
+
+<!-- RUGGED CORE DATA ENGINE v1.1 END --> 
+</head>
+<body>
+<img src="logo.png" alt="RUGGED" style="width:280px; max-width:90%; border-radius:20px;">
+   <h1 translate="no" class="notranslate" style="font-size:36px; margin:15px 0;">RUGGED</h1>
+    <!-- RUGGED SYSTEM STATUS v1.0 START -->
+
+<div id="rugSystemPanel" style="
+    max-width:900px;
+    margin:20px auto;
+    padding:15px;
+    background:#101010;
+    border:1px solid #660000;
+    border-radius:12px;
+    text-align:center;
+">
+
+    <div style="
+        color:#ff3333;
+        font-size:14px;
+        font-weight:bold;
+        letter-spacing:2px;
+    ">
+        RUGGED SYSTEM STATUS
+    </div>
+
+    <div id="rugSystemStatus" style="
+        color:#00aaff;
+        font-size:18px;
+        font-weight:bold;
+        margin:12px 0;
+    ">
+        ● INITIALIZING / ИНИЦИАЛИЗАЦИЯ
+    </div>
+
+    <div style="color:#999;font-size:12px;">
+        Last successful update /
+        Последнее успешное обновление
+    </div>
+
+    <div id="rugSystemUpdated" style="
+        color:#ffffff;
+        font-size:13px;
+        margin-top:5px;
+    ">
+        —
+    </div>
+
+    <div id="rugSystemSources" style="
+        color:#999;
+        font-size:12px;
+        margin-top:10px;
+    ">
+        Data sources / Источники данных: — / 2
+    </div>
+
+</div>
+
+<!-- RUGGED SYSTEM STATUS v1.0 END -->
+    <!-- RUGGED SYSTEM STATUS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+const required = ["get_bcl_data", "coin_price"].map(method => "https://tonapi.io/v2/blockchain/accounts/EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH/methods/" + method);
+window.RuggedSystem = {
+
+    isLive: function () {
+
+        const core = window.RuggedCore;
+
+        if (!core || navigator.onLine === false) {
+
+            return false;
+
+        }
+
+        const fresh = core.getCacheStatus().filter(entry => required.includes(entry.url)).filter(
+           entry => entry.ageSeconds < 90
+        );
+
+        return fresh.length === 2;
+
+    }
+
+};
+    function updateSystemStatus() {
+
+        const core = window.RuggedCore;
+
+        if (!core) return;
+
+        const cache = core.getCacheStatus().filter(entry => required.includes(entry.url));
+
+        const fresh = cache.filter(
+            entry => entry.ageSeconds < 90
+        );
+
+        const status =
+            document.getElementById("rugSystemStatus");
+
+        const updated =
+            document.getElementById("rugSystemUpdated");
+
+        const sources =
+            document.getElementById("rugSystemSources");
+
+        sources.textContent =
+            "Data sources / Источники данных: " +
+            fresh.length + " / 2";
+   if (navigator.onLine === false) {
+
+    status.textContent =
+        "● OFFLINE / НЕТ ПОДКЛЮЧЕНИЯ";
+
+    status.style.color = "#ff3333";
+
+    return;
+
+}     
+const stale = cache.some(
+    entry => entry.ageSeconds >= 90
+);
+
+if (fresh.length < 2 && stale) {
+
+    status.textContent =
+        "● STALE DATA / УСТАРЕВШИЕ ДАННЫЕ";
+
+    status.style.color = "#ffcc00";
+
+    return;
+
+}
+        if (fresh.length < 2) {
+
+    status.textContent =
+        "● UPDATING / ОБНОВЛЕНИЕ ДАННЫХ";
+
+    status.style.color = "#00aaff";
+
+    return;
+
+}
+
+if (fresh.length === 2) {
+
+            status.textContent =
+                "● LIVE / СИСТЕМА В СЕТИ";
+
+            status.style.color = "#00ff66";
+
+            const oldest = fresh
+                .map(entry => entry.updated)
+                .sort()[0];
+
+            updated.textContent =
+                oldest.replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        }
+
+    }
+
+    updateSystemStatus();
+
+    setInterval(updateSystemStatus, 1000);
+
+})();
+</script>
+
+<!-- RUGGED SYSTEM STATUS ENGINE v1.0 END -->
+
+<a href="index.html">← DASHBOARD / ГЛАВНАЯ</a>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- RUGGED SCENARIO SIMULATOR v1.0 START -->
+
+<style>
+
+#rugSimSection {
+    background: #111;
+    border: 1px solid #ff3333;
+    border-radius: 15px;
+    padding: 30px;
+    margin: 40px auto;
+    box-sizing: border-box;
+    color: #ffffff;
+    text-align: center;
+}
+
+#rugSimSection h2,
+#rugSimSection h3 {
+    color: #ff3333;
+}
+
+#rugSimStatus {
+    color: #ffaa00;
+    margin: 20px 0;
+}
+
+.rugSimControls {
+    background: #090909;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 25px;
+    margin: 25px auto;
+}
+
+.rugSimModes {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.rugSimMode {
+    flex: 1;
+    background: #171717;
+    border: 1px solid #555;
+    border-radius: 10px;
+    padding: 18px 10px;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#rugSimBuy.active {
+    background: #00331a;
+    border-color: #00ff66;
+    color: #00ff66;
+}
+
+#rugSimSell.active {
+    background: #330000;
+    border-color: #ff3333;
+    color: #ff3333;
+}
+
+.rugSimInputLabel {
+    display: block;
+    font-size: 16px;
+    margin: 15px 0;
+}
+
+#rugSimAmount {
+    width: 100%;
+    max-width: 500px;
+    box-sizing: border-box;
+    background: #080808;
+    border: 1px solid #ff3333;
+    border-radius: 10px;
+    padding: 18px;
+    color: #ffffff;
+    font-size: 25px;
+    text-align: center;
+    outline: none;
+}
+
+#rugSimAmount:focus {
+    border-color: #3399ff;
+}
+
+.rugSimPresets {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.rugSimPreset {
+    background: #222;
+    border: 1px solid #555;
+    border-radius: 8px;
+    color: #ffffff;
+    padding: 12px 18px;
+    cursor: pointer;
+}
+
+.rugSimPreset:hover {
+    border-color: #3399ff;
+    color: #3399ff;
+}
+
+.rugSimActions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+#rugSimCalculate,
+#rugSimReset {
+    border: 0;
+    border-radius: 10px;
+    padding: 16px 25px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #ffffff;
+}
+
+#rugSimCalculate {
+    background: #cc0000;
+}
+
+#rugSimReset {
+    background: #333333;
+}
+
+#rugSimSection button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#rugSimMessage {
+    color: #ffaa00;
+    font-size: 14px;
+    margin-top: 20px;
+    overflow-wrap: anywhere;
+}
+
+.rugSimChartBox {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    margin: 25px auto;
+}
+
+.rugSimLegend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    font-size: 14px;
+    margin: 25px 0;
+}
+
+.rugSimGrid {
+    display: grid;
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.rugSimCard {
+    background: #090909;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 20px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rugSimLabel {
+    color: #ffffff;
+    font-size: 14px;
+}
+
+.rugSimValue {
+    color: #3399ff;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+.rugSimNote {
+    color: #999999;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-top: 25px;
+}
+
+@media (max-width: 700px) {
+
+    #rugSimSection {
+        padding: 20px 12px;
+    }
+
+    .rugSimControls {
+        padding: 20px 10px;
+    }
+
+    .rugSimChartBox {
+        height: 300px;
+    }
+
+    .rugSimGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .rugSimLegend {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .rugSimValue {
+        font-size: 21px;
+    }
+
+    .rugSimMode {
+        font-size: 13px;
+    }
+
+    .rugSimActions {
+        flex-direction: column;
+    }
+
+}
+
+</style>
+
+<section id="rugSimSection">
+
+    <h2>RUGGED SCENARIO SIMULATOR</h2>
+
+    <p>
+        BUY &amp; SELL SIMULATION /
+        МОДЕЛИРОВАНИЕ ПОКУПОК И ПРОДАЖ
+    </p>
+
+    <div id="rugSimStatus" role="status">
+        WAITING / ОЖИДАНИЕ
+    </div>
+
+    <div class="rugSimControls">
+
+        <div class="rugSimModes">
+
+            <button type="button"
+                    id="rugSimBuy"
+                    class="rugSimMode active"
+                    aria-pressed="true"
+                    disabled>
+
+                BUY / ПОКУПКА
+
+            </button>
+
+            <button type="button"
+                    id="rugSimSell"
+                    class="rugSimMode"
+                    aria-pressed="false"
+                    disabled>
+
+                SELL / ПРОДАЖА
+
+            </button>
+
+        </div>
+
+        <label id="rugSimInputLabel"
+               class="rugSimInputLabel"
+               for="rugSimAmount">
+
+            AMOUNT IN TON / СУММА В TON
+
+        </label>
+
+        <input
+            id="rugSimAmount"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            value="10"
+            disabled
+        >
+
+        <div class="rugSimPresets">
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="1"
+                    disabled>1 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="10"
+                    disabled>10 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="50"
+                    disabled>50 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="100"
+                    disabled>100 TON</button>
+
+            <button type="button"
+                    class="rugSimPreset"
+                    data-amount="500"
+                    disabled>500 TON</button>
+
+        </div>
+
+        <div class="rugSimActions">
+
+            <button type="button"
+                    id="rugSimCalculate"
+                    disabled>
+
+                SIMULATE / РАССЧИТАТЬ
+
+            </button>
+
+            <button type="button"
+                    id="rugSimReset"
+                    disabled>
+
+                RESET / СБРОС
+
+            </button>
+
+        </div>
+
+        <div id="rugSimMessage" role="status">
+
+            Simulation engine pending /
+            Ожидание математического движка.
+
+        </div>
+
+    </div>
+
+    <div class="rugSimLegend">
+
+        <span style="color:#ff3333;">
+            ● BONDING CURVE / КРИВАЯ
+        </span>
+
+        <span style="color:#00ff66;">
+            ● CURRENT POSITION / ТЕКУЩАЯ ПОЗИЦИЯ
+        </span>
+
+        <span style="color:#ffd700;">
+            ● CURVE END / ЗАВЕРШЕНИЕ
+        </span>
+
+        <span style="color:#3399ff;">
+            ● SIMULATED POSITION / ПОЗИЦИЯ ПОСЛЕ СДЕЛКИ
+        </span>
+
+    </div>
+
+    <div class="rugSimChartBox">
+
+        <canvas id="rugSimCanvas"></canvas>
+
+    </div>
+
+    <h3>
+        SIMULATION RESULTS / РЕЗУЛЬТАТЫ МОДЕЛИРОВАНИЯ
+    </h3>
+
+    <div class="rugSimGrid">
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel"
+                 id="rugSimReceivedLabel">
+
+                TOKENS RECEIVED / ПОЛУЧЕНО ТОКЕНОВ
+
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimReceived">
+
+                — RUGGED
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                TRANSACTION FEE / КОМИССИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimFee">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                AVERAGE PRICE / СРЕДНЯЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimAveragePrice">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                CURRENT PRICE / ТЕКУЩАЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimCurrentPrice"
+                 style="color:#00ff66;">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW PRICE / НОВАЯ ЦЕНА
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewPrice">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                PRICE CHANGE / ИЗМЕНЕНИЕ ЦЕНЫ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimPriceChange">
+
+                — %
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW SUPPLY / НОВАЯ ЭМИССИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewSupply">
+
+                — RUGGED
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW MARKET CAP / НОВАЯ КАПИТАЛИЗАЦИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewCap">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW FDV / НОВАЯ FDV
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimNewFDV">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                NEW CURVE PROGRESS / НОВЫЙ ПРОГРЕСС
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimProgress">
+
+                — %
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                CURVE RESERVE / РЕЗЕРВ КРИВОЙ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimReserve">
+
+                — TON
+
+            </div>
+
+        </div>
+
+        <div class="rugSimCard">
+
+            <div class="rugSimLabel">
+                TON TO COMPLETE / TON ДО ЗАВЕРШЕНИЯ
+            </div>
+
+            <div class="rugSimValue"
+                 id="rugSimTonNeeded">
+
+                — TON
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <p class="rugSimNote">
+
+        Mathematical simulation based on the
+        RUGGED smart contract.
+
+        No wallet connection.
+        No real transactions.
+        Not a market price prediction.
+
+        <br><br>
+
+        Математическое моделирование на основе
+        смарт-контракта RUGGED.
+
+        Без подключения кошелька.
+        Без реальных транзакций.
+        Не является прогнозом рыночной цены.
+
+    </p>
+
+    <p class="rugSimNote">
+
+        Network fees are not included. /
+        Сетевые комиссии не учитываются.
+
+    </p>
+
+    <p class="rugSimNote">
+
+    Auto refresh: 60 sec. /
+    Автообновление: 60 сек.
+
+</p>
+
+<p class="rugSimNote">
+
+    Last successful update /
+    Последнее успешное обновление:
+
+    <br>
+
+    <strong id="rugSimUpdated"
+            style="color:#00ff66;">
+        —
+    </strong>
+
+</p>
+
+    <h3>TRUST NOBODY. VERIFY EVERYTHING.</h3>
+
+</section>
+
+<!-- RUGGED SCENARIO SIMULATOR v1.0 END -->
+   <!-- RUGGED SCENARIO ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const CONTRACT =
+        "EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH";
+
+    const API =
+        "https://tonapi.io/v2/blockchain/accounts/" +
+        CONTRACT + "/methods/";
+
+    const NANO = 1000000000n;
+
+    const FP = 1000000000000000000n;
+
+    const BASIS = 10000n;
+
+    const CURVE_TON = 1500n * NANO;
+
+    const THRESHOLD = 800000000n * NANO;
+
+    const MAX_SUPPLY = 1000000000n * NANO;
+
+    const COEFF_VTON = 333333333333333333n;
+
+    const COEFF_VTOKEN = 333333333333333333n;
+
+    const COEFF_K = 444444444444444444n;
+
+    const REFRESH_INTERVAL = 60000;
+
+    const el = id => document.getElementById(id);
+
+    let mode = "buy";
+
+    let live = null;
+
+    let result = null;
+
+    let loading = false;
+
+    let hasScenario = false;
+
+    // ========================================
+    // FIXED POINT MATHEMATICS
+    // ========================================
+
+    function fpMul(a, b) {
+
+        return a * b / FP;
+
+    }
+
+    function fpDiv(a, b) {
+
+        if (b === 0n) {
+
+            throw new Error("Division by zero");
+
+        }
+
+        return a * FP / b;
+
+    }
+
+    function toFP(value) {
+
+        return value * NANO;
+
+    }
+
+    function fromFP(value) {
+
+        return value / NANO;
+
+    }
+
+    function ceilDiv(a, b) {
+
+        return (a + b - 1n) / b;
+
+    }
+
+    const V_TON = fpMul(
+        COEFF_VTON,
+        toFP(CURVE_TON)
+    );
+
+    const V_TOKEN = fpMul(
+        COEFF_VTOKEN,
+        toFP(THRESHOLD)
+    );
+
+    const K = fpMul(
+
+        fpMul(
+            COEFF_K,
+            toFP(CURVE_TON)
+        ),
+
+        toFP(THRESHOLD)
+
+    );
+
+    function realTon(remainingFP) {
+
+        return fpDiv(
+            K,
+            V_TOKEN + remainingFP
+        ) - V_TON;
+
+    }
+
+    function coinPrice(supply) {
+
+        if (supply <= 0n) return 0n;
+
+        if (supply > THRESHOLD) {
+
+            supply = THRESHOLD;
+
+        }
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        return fromFP(
+
+            fpDiv(
+
+                V_TON + reserveFP,
+
+                V_TOKEN + remainingFP
+
+            )
+
+        );
+
+    }
+
+    // ========================================
+    // BUY MATHEMATICS
+    // ========================================
+
+    function coinsForTons(tons, supply) {
+
+        const tonsFP = toFP(tons);
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        const a = fpMul(
+
+            tonsFP,
+
+            V_TOKEN + remainingFP
+
+        );
+
+        const b =
+            V_TON + tonsFP + reserveFP;
+
+        return fromFP(
+            fpDiv(a, b)
+        );
+
+    }
+
+    // ========================================
+    // SELL MATHEMATICS
+    // ========================================
+
+    function tonsForCoins(tokens, supply) {
+
+        const tokensFP = toFP(tokens);
+
+        const remainingFP =
+            toFP(THRESHOLD - supply);
+
+        const reserveFP =
+            realTon(remainingFP);
+
+        const a = fpMul(
+
+            tokensFP,
+
+            V_TON + reserveFP
+
+        );
+
+        const b =
+            V_TOKEN +
+            tokensFP +
+            remainingFP;
+
+        return fromFP(
+            fpDiv(a, b)
+        );
+
+    }
+
+    // ========================================
+    // NUMBER FORMATTING
+    // ========================================
+
+    function decimalToNano(value) {
+
+        const text = String(value).trim();
+
+        if (!/^\d+(\.\d{1,9})?$/.test(text)) {
+
+            throw new Error(
+                "Enter a positive number with up to 9 decimals / " +
+                "Введите положительное число, до 9 знаков после точки"
+            );
+
+        }
+
+        const parts = text.split(".");
+
+        const whole = BigInt(parts[0]);
+
+        const fraction = BigInt(
+
+            (parts[1] || "")
+                .padEnd(9, "0")
+
+        );
+
+        return whole * NANO + fraction;
+
+    }
+
+    function formatNano(value, digits = 4) {
+
+        return (Number(value) / Number(NANO))
+            .toLocaleString("en-US", {
+
+                maximumFractionDigits: digits
+
+            });
+
+    }
+
+    function formatPrice(value) {
+
+        const whole = value / NANO;
+
+        const fraction = (value % NANO)
+            .toString()
+            .padStart(9, "0");
+
+        return whole + "." + fraction + " TON";
+
+    }
+
+    function setText(id, value) {
+
+        if (el(id)) {
+
+            el(id).textContent = value;
+
+        }
+
+    }
+
+    function setMessage(message, color) {
+
+        setText("rugSimMessage", message);
+
+        el("rugSimMessage").style.color =
+            color || "#ffaa00";
+
+    }
+
+    function setStatus(message, color) {
+
+        setText("rugSimStatus", message);
+
+        el("rugSimStatus").style.color =
+            color;
+
+    }
+
+    // ========================================
+    // TON API
+    // ========================================
+
+   async function fetchJSON(url) {
+
+    return await window.RuggedCore.fetchJSON(url);
+
+}
+
+    function readStack(data, index) {
+
+        if (
+            !data.success ||
+            data.exit_code !== 0
+        ) {
+
+            throw new Error(
+                "Contract method failed"
+            );
+
+        }
+
+        const item = data.stack[index];
+
+        if (!item || item.type !== "num") {
+
+            throw new Error(
+                "Invalid stack value"
+            );
+
+        }
+
+        return BigInt(item.num);
+
+    }
+
+    // ========================================
+    // CONTROLS
+    // ========================================
+
+   function enableControls(enabled) {
+
+    enabled = Boolean(
+        enabled &&
+        window.RuggedSystem &&
+        window.RuggedSystem.isLive() &&
+        live &&
+        live.phase === 0
+    );
+
+        [
+
+            "rugSimBuy",
+            "rugSimSell",
+            "rugSimAmount",
+            "rugSimCalculate",
+            "rugSimReset"
+
+        ].forEach(id => {
+
+            el(id).disabled = !enabled;
+
+        });
+
+        document.querySelectorAll(
+            "#rugSimSection .rugSimPreset"
+        ).forEach(button => {
+
+            button.disabled = !enabled;
+
+        });
+
+    }
+
+    function clearResults() {
+
+        const fields = {
+
+            rugSimReceived:
+                mode === "buy"
+                    ? "— RUGGED"
+                    : "— TON",
+
+            rugSimFee: "— TON",
+
+            rugSimAveragePrice: "— TON",
+
+            rugSimNewPrice: "— TON",
+
+            rugSimPriceChange: "— %",
+
+            rugSimNewSupply: "— RUGGED",
+
+            rugSimNewCap: "— TON",
+
+            rugSimNewFDV: "— TON",
+
+            rugSimProgress: "— %",
+
+            rugSimReserve: "— TON",
+
+            rugSimTonNeeded: "— TON"
+
+        };
+
+        Object.entries(fields).forEach(
+
+            ([id, value]) => setText(id, value)
+
+        );
+
+        result = null;
+
+    }
+
+    function setMode(newMode) {
+
+        mode = newMode;
+
+        hasScenario = false;
+
+        el("rugSimBuy").classList.toggle(
+
+            "active",
+
+            mode === "buy"
+
+        );
+
+        el("rugSimSell").classList.toggle(
+
+            "active",
+
+            mode === "sell"
+
+        );
+
+        el("rugSimBuy").setAttribute(
+
+            "aria-pressed",
+
+            String(mode === "buy")
+
+        );
+
+        el("rugSimSell").setAttribute(
+
+            "aria-pressed",
+
+            String(mode === "sell")
+
+        );
+
+        const presets =
+            document.querySelectorAll(
+                "#rugSimSection .rugSimPreset"
+            );
+
+        const buyAmounts = [
+
+            1, 10, 50, 100, 500
+
+        ];
+
+        const sellAmounts = [
+
+            1000000,
+            5000000,
+            10000000,
+            50000000,
+            100000000
+
+        ];
+
+        if (mode === "buy") {
+
+            setText(
+
+                "rugSimInputLabel",
+
+                "AMOUNT IN TON / СУММА В TON"
+
+            );
+
+            setText(
+
+                "rugSimReceivedLabel",
+
+                "TOKENS RECEIVED / ПОЛУЧЕНО ТОКЕНОВ"
+
+            );
+
+            el("rugSimAmount").value = "10";
+
+        } else {
+
+            setText(
+
+                "rugSimInputLabel",
+
+                "AMOUNT IN RUGGED / КОЛИЧЕСТВО RUGGED"
+
+            );
+
+            setText(
+
+                "rugSimReceivedLabel",
+
+                "TON RECEIVED / ПОЛУЧЕНО TON"
+
+            );
+
+            el("rugSimAmount").value =
+                "10000000";
+
+        }
+
+        presets.forEach((button, index) => {
+
+            const amount = mode === "buy"
+
+                ? buyAmounts[index]
+
+                : sellAmounts[index];
+
+            button.dataset.amount = amount;
+
+            button.textContent = mode === "buy"
+
+                ? amount + " TON"
+
+                : amount / 1000000 + "M RUGGED";
+
+        });
+
+        clearResults();
+
+        setMessage(
+
+            "Enter amount and simulate / " +
+            "Введите сумму и нажмите рассчитать",
+
+            "#aaaaaa"
+
+        );
+
+    }
+
+    // ========================================
+    // SIMULATION ENGINE
+    // ========================================
+
+    function simulate() {
+
+    clearResults();
+
+    hasScenario = false;
+
+    if (
+        !window.RuggedSystem ||
+        !window.RuggedSystem.isLive()
+    ) {
+
+        setMessage(
+
+            "SYSTEM NOT READY / СИСТЕМА НЕ ГОТОВА. " +
+            "Wait for live data / Дождитесь обновления данных.",
+
+            "#ffd700"
+
+        );
+
+        return;
+
+    }
+
+    if (!live || live.phase !== 0) {
+
+            setMessage(
+
+                "Live curve unavailable / " +
+                "Кривая недоступна",
+
+                "#ff3333"
+
+            );
+
+            return;
+
+        }
+
+        try {
+
+            const amount = decimalToNano(
+                el("rugSimAmount").value
+            );
+
+            if (amount <= 0n) {
+
+                throw new Error(
+
+                    "Amount must be positive / " +
+                    "Сумма должна быть больше нуля"
+
+                );
+
+            }
+
+            let received = 0n;
+
+            let fee = 0n;
+
+            let newSupply = live.supply;
+
+            let averagePrice = 0n;
+
+            let newReserve = live.raised;
+
+            let spent = amount;
+
+            let refund = 0n;
+
+            // BUY
+
+            if (mode === "buy") {
+
+                fee =
+                    amount * live.buyFee / BASIS;
+
+                let net = amount - fee;
+
+                received = coinsForTons(
+
+                    net,
+
+                    live.supply
+
+                );
+
+                const available =
+                    THRESHOLD - live.supply;
+
+                if (received >= available) {
+
+                    received = available;
+
+                    net = tonsForCoins(
+
+                        available,
+
+                        THRESHOLD
+
+                    );
+
+                    spent = ceilDiv(
+
+                        net * BASIS,
+
+                        BASIS - live.buyFee
+
+                    );
+
+                    if (spent > amount) {
+
+                        spent = amount;
+
+                    }
+
+                    fee =
+                        spent * live.buyFee / BASIS;
+
+                    refund = amount - spent;
+
+                    net = spent - fee;
+
+                }
+
+                if (received <= 0n) {
+
+                    throw new Error(
+
+                        "Amount too small / " +
+                        "Слишком маленькая сумма"
+
+                    );
+
+                }
+
+                newSupply =
+                    live.supply + received;
+
+                newReserve =
+                    live.raised + net;
+
+                averagePrice =
+                    spent * NANO / received;
+
+            }
+
+            // SELL
+
+            else {
+
+                if (amount > live.supply) {
+
+                    throw new Error(
+
+                        "Amount exceeds issued supply / " +
+                        "Количество превышает текущую эмиссию"
+
+                    );
+
+                }
+
+                const gross = tonsForCoins(
+
+                    amount,
+
+                    live.supply
+
+                );
+
+                if (gross > live.raised) {
+
+                    throw new Error(
+
+                        "Insufficient curve reserve / " +
+                        "Недостаточный резерв кривой"
+
+                    );
+
+                }
+
+                fee =
+                    gross * live.sellFee / BASIS;
+
+                received = gross - fee;
+
+                if (received <= 0n) {
+
+                    throw new Error(
+
+                        "Amount too small / " +
+                        "Слишком маленькая сумма"
+
+                    );
+
+                }
+
+                newSupply =
+                    live.supply - amount;
+
+                newReserve =
+                    live.raised - gross;
+
+                averagePrice =
+                    received * NANO / amount;
+
+            }
+
+            // NEW CURVE STATE
+
+            const newPrice =
+                coinPrice(newSupply);
+
+            const newCap =
+                newSupply * newPrice / NANO;
+
+            const newFDV =
+                MAX_SUPPLY * newPrice / NANO;
+
+            const progress =
+
+                Number(newSupply) /
+
+                Number(THRESHOLD) * 100;
+
+            const priceChange =
+                live.price > 0n
+
+                ? (
+
+                    Number(newPrice) /
+
+                    Number(live.price) - 1
+
+                ) * 100
+
+                : null;
+
+            const remaining =
+                THRESHOLD - newSupply;
+
+            const netNeeded = tonsForCoins(
+
+                remaining,
+
+                THRESHOLD
+
+            );
+
+            const grossNeeded =
+                remaining > 0n
+
+                ? ceilDiv(
+
+                    netNeeded * BASIS,
+
+                    BASIS - live.buyFee
+
+                )
+
+                : 0n;
+
+            // STORE SIMULATION
+
+            result = {
+
+                mode,
+                amount,
+                received,
+                fee,
+                spent,
+                refund,
+                newSupply,
+                newPrice,
+                newReserve,
+                averagePrice,
+                newCap,
+                newFDV,
+                progress,
+                priceChange,
+                grossNeeded
+
+            };
+
+            // UPDATE RESULT CARDS
+
+            setText(
+
+                "rugSimReceived",
+
+                formatNano(received, 4) +
+
+                (mode === "buy"
+                    ? " RUGGED"
+                    : " TON")
+
+            );
+
+            setText(
+
+                "rugSimFee",
+
+                formatNano(fee, 6) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimAveragePrice",
+
+                formatPrice(averagePrice)
+
+            );
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                formatPrice(live.price)
+
+            );
+
+            setText(
+
+                "rugSimNewPrice",
+
+                formatPrice(newPrice)
+
+            );
+
+            setText(
+
+                "rugSimPriceChange",
+
+                priceChange === null
+
+                    ? "— %"
+
+                    : (priceChange >= 0 ? "+" : "") +
+
+                      priceChange.toFixed(4) + "%"
+
+            );
+
+            setText(
+
+                "rugSimNewSupply",
+
+                formatNano(newSupply, 2) +
+                " RUGGED"
+
+            );
+
+            setText(
+
+                "rugSimNewCap",
+
+                formatNano(newCap, 4) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimNewFDV",
+
+                formatNano(newFDV, 4) + " TON"
+
+            );
+
+            setText(
+
+                "rugSimProgress",
+
+                progress.toFixed(4) + "%"
+
+            );
+
+            setText(
+
+                "rugSimReserve",
+
+                formatNano(newReserve, 6) +
+                " TON"
+
+            );
+
+            setText(
+
+                "rugSimTonNeeded",
+
+                formatNano(grossNeeded, 4) +
+                " TON"
+
+            );
+
+            el("rugSimPriceChange").style.color =
+
+                priceChange === null
+
+                    ? "#3399ff"
+
+                    : priceChange >= 0
+
+                        ? "#00ff66"
+
+                        : "#ff3333";
+
+            hasScenario = true;
+
+            if (newSupply === THRESHOLD) {
+
+                setMessage(
+
+                    "CURVE LIMIT REACHED / " +
+                    "ДОСТИГНУТ ПОРОГ КРИВОЙ. " +
+
+                    "Estimated unused TON / " +
+                    "Расчётный остаток TON: " +
+
+                    formatNano(refund, 6) +
+
+                    ". Pre-listing model / " +
+                    "Модель до листинга.",
+
+                    "#ffd700"
+
+                );
+
+            } else {
+
+                setMessage(
+
+                    "SIMULATION COMPLETE / " +
+                    "МОДЕЛИРОВАНИЕ ЗАВЕРШЕНО",
+
+                    "#00ff66"
+
+                );
+
+            }
+
+        } catch (error) {
+
+            clearResults();
+
+            setMessage(
+
+                error.message,
+
+                "#ff3333"
+
+            );
+
+        }
+
+    }
+
+    // ========================================
+    // LIVE BLOCKCHAIN DATA
+    // ========================================
+
+    async function updateLive() {
+
+        if (loading) return;
+
+        loading = true;
+
+        enableControls(false);
+
+        setStatus(
+
+            "UPDATING / ОБНОВЛЕНИЕ",
+
+            "#ffaa00"
+
+        );
+
+        try {
+
+            const [bcl, priceData] =
+                await Promise.all([
+
+                    fetchJSON(
+                        API + "get_bcl_data"
+                    ),
+
+                    fetchJSON(
+                        API + "coin_price"
+                    )
+
+                ]);
+
+            const supply = readStack(bcl, 1);
+
+            const threshold = readStack(bcl, 2);
+
+            const reserve = readStack(bcl, 3);
+
+            const buyFee = readStack(bcl, 8);
+
+            const sellFee = readStack(bcl, 9);
+
+            const phase = Number(
+                readStack(bcl, 11)
+            );
+
+            const raised = readStack(bcl, 12);
+
+            const price = readStack(priceData, 0);
+
+            if (
+
+                threshold !== THRESHOLD ||
+
+                threshold + reserve !== MAX_SUPPLY ||
+
+                supply < 0n ||
+
+                supply > MAX_SUPPLY ||
+
+                raised < 0n ||
+
+                price < 0n ||
+
+                buyFee < 0n ||
+
+                sellFee < 0n ||
+
+                buyFee >= BASIS ||
+
+                sellFee >= BASIS ||
+
+                ![0, 1, 2].includes(phase)
+
+            ) {
+
+                throw new Error(
+                    "Invalid contract parameters"
+                );
+
+            }
+
+            if (phase !== 0) {
+
+                live = null;
+
+                clearResults();
+
+                setText(
+
+                    "rugSimCurrentPrice",
+
+                    "— TON"
+
+                );
+
+                setStatus(
+
+                    "CURVE INACTIVE / КРИВАЯ НЕАКТИВНА",
+
+                    "#ffd700"
+
+                );
+
+                setMessage(
+
+                    "Bonding curve simulation unavailable / " +
+                    "Моделирование кривой недоступно",
+
+                    "#ffd700"
+
+                );
+
+                return;
+
+            }
+
+            if (supply > THRESHOLD) {
+
+                throw new Error(
+                    "Invalid curve supply"
+                );
+
+            }
+
+            // VERIFY MATHEMATICAL MODEL
+
+            const expectedPrice =
+                coinPrice(supply);
+
+            const difference =
+                expectedPrice > price
+
+                ? expectedPrice - price
+
+                : price - expectedPrice;
+
+            if (difference > 1n) {
+
+                throw new Error(
+
+                    "Curve price mismatch: " +
+
+                    expectedPrice.toString() +
+
+                    " / " +
+
+                    price.toString()
+
+                );
+
+            }
+
+            live = {
+
+                supply,
+                threshold,
+                reserve,
+                buyFee,
+                sellFee,
+                phase,
+                raised,
+                price
+
+            };
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                formatPrice(price)
+
+            );
+
+            setStatus(
+    "LIVE • PRICE VERIFIED / ЦЕНА ПРОВЕРЕНА",
+    "#00ff66"
+);
+setText(
+    "rugSimUpdated",
+    new Date().toISOString()
+        .replace("T", " ")
+        .slice(0, 19) + " UTC"
+);
+
+enableControls(true);
+
+            if (hasScenario) {
+
+                simulate();
+
+            } else {
+
+                setMessage(
+
+                    "SIMULATOR READY / СИМУЛЯТОР ГОТОВ",
+
+                    "#00ff66"
+
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error(
+
+                "RUGGED SCENARIO ENGINE:",
+
+                error
+
+            );
+
+            live = null;
+
+            clearResults();
+
+            setText(
+
+                "rugSimCurrentPrice",
+
+                "— TON"
+
+            );
+
+            setStatus(
+
+                "DATA ERROR / ОШИБКА ДАННЫХ",
+
+                "#ff3333"
+
+            );
+
+            setMessage(
+
+                error.message +
+
+                " — RETRY 60 SEC / ПОВТОР 60 СЕК",
+
+                "#ff3333"
+
+            );
+
+            enableControls(false);
+
+        } finally {
+
+            loading = false;
+
+        }
+
+    }
+
+    // ========================================
+    // EVENT LISTENERS
+    // ========================================
+
+    el("rugSimBuy").addEventListener(
+
+        "click",
+
+        () => setMode("buy")
+
+    );
+
+    el("rugSimSell").addEventListener(
+
+        "click",
+
+        () => setMode("sell")
+
+    );
+
+    el("rugSimCalculate").addEventListener(
+
+        "click",
+
+        simulate
+
+    );
+
+    el("rugSimReset").addEventListener(
+
+        "click",
+
+        () => setMode(mode)
+
+    );
+
+    el("rugSimAmount").addEventListener(
+
+        "input",
+
+        () => {
+
+            hasScenario = false;
+
+            clearResults();
+
+        }
+
+    );
+
+    el("rugSimAmount").addEventListener(
+
+        "keydown",
+
+        event => {
+
+            if (event.key === "Enter") {
+
+                simulate();
+
+            }
+
+        }
+
+    );
+
+    document.querySelectorAll(
+
+        "#rugSimSection .rugSimPreset"
+
+    ).forEach(button => {
+
+        button.addEventListener(
+
+            "click",
+
+            () => {
+
+                el("rugSimAmount").value =
+                    button.dataset.amount;
+
+                simulate();
+
+            }
+
+        );
+
+    });
+
+    // ========================================
+    // INTERFACE FOR FUTURE CHART ENGINE
+    // ========================================
+
+    window.RuggedScenarioEngine = {
+
+        getLive: () => live ? { ...live } : null,
+
+        getResult: () => result ? { ...result } : null,
+
+        coinPrice,
+
+        threshold: THRESHOLD,
+
+        nano: NANO
+
+    };
+
+    // ========================================
+    // START ENGINE
+   setInterval(function () {
+
+    const systemReady = Boolean(
+        window.RuggedSystem &&
+        window.RuggedSystem.isLive()
+    );
+
+    if (!systemReady) {
+
+        enableControls(false);
+
+        live = null;
+
+        clearResults();
+
+        setText("rugSimCurrentPrice", "— TON");
+
+        setStatus(
+            "PROTECTION ACTIVE / ЗАЩИТА АКТИВНА",
+            "#ffd700"
+        );
+
+        setMessage(
+            "Waiting for verified data / " +
+            "Ожидание проверенных данных",
+            "#ffd700"
+        );
+
+        return;
+
+    }
+
+    enableControls(!loading);
+
+}, 1000);
+    // ========================================
+
+    enableControls(false);
+
+    setMode("buy");
+
+    updateLive();
+
+    setInterval(
+
+        updateLive,
+
+        REFRESH_INTERVAL
+
+    );
+
+})();
+</script>
+
+<!-- RUGGED SCENARIO ENGINE v1.0 END -->
+ <!-- RUGGED SCENARIO CHART ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const engine = window.RuggedScenarioEngine;
+
+    const canvas =
+        document.getElementById("rugSimCanvas");
+
+    if (!engine || !canvas) {
+
+        console.error(
+            "RUGGED: Scenario engine unavailable"
+        );
+
+        return;
+
+    }
+
+    if (typeof Chart === "undefined") {
+
+        console.error(
+            "RUGGED: Chart.js unavailable"
+        );
+
+        return;
+
+    }
+
+    const NANO = Number(engine.nano);
+
+    const THRESHOLD = engine.threshold;
+
+    const MAX_X =
+        Number(THRESHOLD) / NANO;
+
+    let chart = null;
+
+    let lastState = "";
+
+    // ========================================
+    // NUMBER FORMATTING
+    // ========================================
+
+    function formatSupply(value) {
+
+        return Number(value).toLocaleString(
+
+            "en-US",
+
+            {
+                maximumFractionDigits: 2
+            }
+
+        );
+
+    }
+
+    function formatPrice(value) {
+
+        return Number(value).toFixed(9);
+
+    }
+
+    // ========================================
+    // MATHEMATICAL CURVE
+    // ========================================
+
+    function buildCurve() {
+
+        const points = [];
+
+        const steps = 400n;
+
+        for (let i = 0n; i <= steps; i++) {
+
+            const supply =
+                THRESHOLD * i / steps;
+
+            // Initial mathematical price.
+            // Contract getter returns zero
+            // when issued supply is zero.
+
+            const price = engine.coinPrice(
+
+                supply === 0n
+                    ? 1n
+                    : supply
+
+            );
+
+            points.push({
+
+                x: Number(supply) / NANO,
+
+                y: Number(price) / NANO
+
+            });
+
+        }
+
+        return points;
+
+    }
+
+    const curvePoints = buildCurve();
+
+    const endPoint = {
+
+        x: MAX_X,
+
+        y: Number(
+
+            engine.coinPrice(THRESHOLD)
+
+        ) / NANO
+
+    };
+
+    // ========================================
+    // CHART INITIALIZATION
+    // ========================================
+
+    function createChart() {
+
+        chart = new Chart(canvas, {
+
+            type: "line",
+
+            data: {
+
+                datasets: [
+
+                    // RED MATHEMATICAL CURVE
+
+                    {
+
+                        label:
+                            "Bonding Curve / Кривая",
+
+                        data: curvePoints,
+
+                        borderColor: "#ff3333",
+
+                        backgroundColor:
+                            "rgba(255,51,51,0.10)",
+
+                        borderWidth: 3,
+
+                        pointRadius: 0,
+
+                        pointHoverRadius: 5,
+
+                        pointHitRadius: 10,
+
+                        fill: true,
+
+                        tension: 0,
+
+                        order: 4
+
+                    },
+
+                    // GREEN LIVE POSITION
+
+                    {
+
+                        label:
+                            "Current Position / Текущая позиция",
+
+                        data: [],
+
+                        borderColor: "#00ff66",
+
+                        backgroundColor: "#00ff66",
+
+                        pointRadius: 7,
+
+                        pointHoverRadius: 10,
+
+                        pointHitRadius: 15,
+
+                       pointBorderWidth: 2,
+
+clip: false,
+
+showLine: false,
+
+order: 2
+
+                    },
+
+                    // GOLD CURVE END
+
+                    {
+
+                        label:
+                            "Curve End / Завершение",
+
+                        data: [endPoint],
+
+                        borderColor: "#ffd700",
+
+                        backgroundColor: "#ffd700",
+
+                        pointRadius: 7,
+
+                        pointHoverRadius: 10,
+
+                        pointHitRadius: 15,
+
+                        pointBorderWidth: 2,
+
+clip: false,
+
+showLine: false,
+
+order: 3
+                    },
+
+                    // BLUE SIMULATED POSITION
+
+                    {
+
+                        label:
+                            "Simulated Position / После сделки",
+
+                        data: [],
+
+                        borderColor: "#3399ff",
+
+                        backgroundColor: "#3399ff",
+
+                        pointRadius: 9,
+
+                        pointHoverRadius: 12,
+
+                        pointHitRadius: 18,
+
+                        pointBorderColor: "#ffffff",
+
+                        pointBorderWidth: 2,
+
+clip: false,
+
+showLine: false,
+
+order: 0
+
+                    },
+
+                    // DASHED SCENARIO CONNECTION
+
+                    {
+
+                        label:
+                            "Scenario Movement / Движение",
+
+                        data: [],
+
+                        borderColor: "#3399ff",
+
+                        borderWidth: 2,
+
+                        borderDash: [6, 6],
+
+                        pointRadius: 0,
+
+                        pointHoverRadius: 0,
+
+                        fill: false,
+
+                        tension: 0,
+
+                        order: 1
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: {
+
+                    duration: 350
+
+                },
+
+                layout: {
+
+                    padding: {
+
+                        top: 15,
+
+                        right: 15,
+
+                        bottom: 5,
+
+                        left: 5
+
+                    }
+
+                },
+
+                interaction: {
+
+                    mode: "nearest",
+
+                    intersect: false
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        display: false
+
+                    },
+
+                    tooltip: {
+
+                        enabled: true,
+
+                        backgroundColor: "#111111",
+
+                        titleColor: "#ffffff",
+
+                        bodyColor: "#ffffff",
+
+                        borderColor: "#ff3333",
+
+                        borderWidth: 1,
+
+                        padding: 10,
+
+                        filter: function (item) {
+
+                            return item.datasetIndex !== 4;
+
+                        },
+
+                        callbacks: {
+
+                            title: function (items) {
+
+                                if (!items.length) {
+
+                                    return "";
+
+                                }
+
+                                return formatSupply(
+
+                                    items[0].parsed.x
+
+                                ) + " RUGGED";
+
+                            },
+
+                            label: function (item) {
+
+                                return item.dataset.label +
+
+                                    ": " +
+
+                                    formatPrice(
+
+                                        item.parsed.y
+
+                                    ) +
+
+                                    " TON";
+
+                            }
+
+                        }
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        type: "linear",
+
+                        min: 0,
+
+                        max: MAX_X,
+
+                        title: {
+
+                            display: true,
+
+                            text: "SUPPLY / ЭМИССИЯ",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            maxTicksLimit: 9,
+
+                            callback: function (value) {
+
+                                return value / 1000000 + "M";
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color:
+                                "rgba(255,255,255,0.07)"
+
+                        }
+
+                    },
+
+                    y: {
+
+                        min: 0,
+
+                        suggestedMax: 0.000008,
+
+                        title: {
+
+                            display: true,
+
+                            text: "PRICE / ЦЕНА (TON)",
+
+                            color: "#ffffff"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            maxTicksLimit: 9,
+
+                            callback: function (value) {
+
+                                return Number(value)
+                                    .toFixed(7);
+
+                            }
+
+                        },
+
+                        grid: {
+
+                            color:
+                                "rgba(255,255,255,0.07)"
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+    // ========================================
+    // LIVE AND SIMULATED POSITIONS
+    // ========================================
+
+    function updateChart() {
+
+        if (!chart) return;
+
+        const live = engine.getLive();
+
+        const result = live
+            ? engine.getResult()
+            : null;
+
+        const state = [
+
+            live
+                ? live.supply.toString()
+                : "none",
+
+            live
+                ? live.price.toString()
+                : "none",
+
+            result
+                ? result.mode
+                : "none",
+
+            result
+                ? result.newSupply.toString()
+                : "none",
+
+            result
+                ? result.newPrice.toString()
+                : "none"
+
+        ].join("|");
+
+        if (state === lastState) return;
+
+        lastState = state;
+
+        // CLEAR OLD POSITIONS
+
+        chart.data.datasets[1].data = [];
+
+        chart.data.datasets[3].data = [];
+
+        chart.data.datasets[4].data = [];
+
+        // GREEN CURRENT POSITION
+
+        if (live) {
+
+            const currentPoint = {
+
+                x: Number(live.supply) / NANO,
+
+                y: Number(live.price) / NANO
+
+            };
+
+            chart.data.datasets[1].data = [
+
+                currentPoint
+
+            ];
+
+            // BLUE SIMULATED POSITION
+
+            if (result) {
+
+                const simulatedPoint = {
+
+                    x: Number(
+                        result.newSupply
+                    ) / NANO,
+
+                    y: Number(
+                        result.newPrice
+                    ) / NANO
+
+                };
+
+                chart.data.datasets[3].data = [
+
+                    simulatedPoint
+
+                ];
+
+                // CONNECTION BETWEEN POSITIONS
+
+                chart.data.datasets[4].data = [
+
+                    currentPoint,
+
+                    simulatedPoint
+
+                ];
+
+            }
+
+        }
+
+        chart.update();
+
+    }
+
+    // ========================================
+    // START GRAPH ENGINE
+    // ========================================
+
+    createChart();
+
+    updateChart();
+
+    // Local synchronization only.
+    // No additional blockchain API requests.
+
+    setInterval(
+
+        updateChart,
+
+        250
+
+    );
+
+})();
+</script>
+
+<!-- RUGGED SCENARIO CHART ENGINE v1.0 END -->
+    <footer>RUGGED TON — 2026</footer>
+</body>
+</html>
