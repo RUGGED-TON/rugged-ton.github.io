@@ -5053,7 +5053,140 @@ order: 0
 })();
 </script>
 
-<!-- RUGGED SCENARIO CHART ENGINE v1.0 END -->   
+<!-- RUGGED SCENARIO CHART ENGINE v1.0 END -->
+   <!-- RUGGED PAGE ENGINE v2.0 START -->
+
+<style>
+
+[data-rug-page][hidden] {
+    display: none !important;
+}
+
+</style>
+
+<script>
+(function () {
+
+    "use strict";
+
+    const buttons = document.querySelectorAll(
+        ".rugNavButton"
+    );
+
+    const pages = document.querySelectorAll(
+        "[data-rug-page]"
+    );
+
+    const menu =
+        document.getElementById("rugMenuItems");
+
+    const toggle =
+        document.getElementById("rugMenuToggle");
+
+    function openPage(pageName) {
+
+        const available = Array.from(pages).some(
+            page => page.dataset.rugPage === pageName
+        );
+
+        if (!available) return;
+
+        pages.forEach(page => {
+
+            page.hidden =
+                page.dataset.rugPage !== pageName;
+
+        });
+
+        buttons.forEach(button => {
+
+            const active =
+                button.dataset.page === pageName;
+
+            button.classList.toggle(
+                "active", active
+            );
+
+            if (active) {
+
+                button.setAttribute(
+                    "aria-current", "page"
+                );
+
+            } else {
+
+                button.removeAttribute(
+                    "aria-current"
+                );
+
+            }
+
+        });
+
+        menu.hidden = true;
+
+        toggle.setAttribute(
+            "aria-expanded", "false"
+        );
+
+        requestAnimationFrame(function () {
+
+            if (typeof Chart !== "undefined") {
+
+                document.querySelectorAll(
+                    "[data-rug-page]:not([hidden]) canvas"
+                ).forEach(canvas => {
+
+                    const chart = Chart.getChart(canvas);
+
+                    if (chart) {
+
+                        chart.resize();
+                        chart.update("none");
+
+                    }
+
+                });
+
+            }
+
+        });
+
+        const activePage = document.querySelector(
+            '[data-rug-page="' + pageName + '"]'
+        );
+
+        if (activePage && pageName !== "dashboard") {
+
+            activePage.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+        }
+
+    }
+
+    buttons.forEach(button => {
+
+        button.addEventListener("click", function () {
+
+            openPage(button.dataset.page);
+
+        });
+
+    });
+
+    openPage("dashboard");
+
+    console.info(
+        "RUGGED PAGE ENGINE v2.0 READY"
+    );
+
+})();
+</script>
+
+<!-- RUGGED PAGE ENGINE v2.0 END --> 
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
