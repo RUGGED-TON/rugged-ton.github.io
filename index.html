@@ -3642,13 +3642,22 @@ TRUST NOBODY. VERIFY EVERYTHING.
 
             setStatus(
 
-                "LIVE • PRICE VERIFIED / ЦЕНА ПРОВЕРЕНА",
+               setStatus(
 
-                "#00ff66"
+    "LIVE • PRICE VERIFIED / ЦЕНА ПРОВЕРЕНА",
 
-            );
+    "#00ff66"
 
-            enableControls(true);
+);
+
+setText(
+    "rugSimUpdated",
+    new Date().toISOString()
+        .replace("T", " ")
+        .slice(0, 19) + " UTC"
+);
+
+enableControls(true);
 
             if (hasScenario) {
 
