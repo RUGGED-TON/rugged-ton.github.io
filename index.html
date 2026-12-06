@@ -5152,20 +5152,10 @@ order: 0
 
         });
 
-        const activePage = document.querySelector(
-            '[data-rug-page="' + pageName + '"]'
-        );
-
-        if (activePage && pageName !== "dashboard") {
-
-            activePage.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-
-        }
-
-    }
+        window.scrollTo({
+    top: 0,
+    behavior: "instant"
+});
 
     buttons.forEach(button => {
 
