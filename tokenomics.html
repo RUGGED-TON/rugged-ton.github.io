@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RUGGED TON — TOKENOMICS</title>
+    <style>
+        body {
+            background-color: #080808;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+        }
+        h1 {
+            color: #ff2020;
+            font-size: 60px;
+        }
+        h2 {
+            color: #ff2020;
+        }
+        p {
+            font-size: 20px;
+            line-height: 1.6;
+        }
+        a {
+            display: inline-block;
+            background: #cc0000;
+            color: white;
+            padding: 15px 25px;
+            margin: 10px;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+    </style>
+<!-- RUGGED CORE DATA ENGINE v1.1 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const CACHE_TTL = 55000;
+    const REQUEST_TIMEOUT = 30000;
+    const MAX_RETRIES = 1;
+    const RETRY_DELAY = 2000;
+    const RATE_LIMIT_DELAY = 5000;
+
+    const cache = new Map();
+    const pending = new Map();
+
+    const metrics = {
+        requests: 0,
+        cacheHits: 0,
+        sharedRequests: 0,
+        errors: 0,
+        retries: 0,
+        timeouts: 0,
+        rateLimits: 0,
+        recoveries: 0
+    };
+
+    let rateLimitUntil = 0;
+
+    function sleep(ms) {
+        return new Promise(resolve =>
+            setTimeout(resolve, ms)
+        );
+    }
+
+    async function requestJSON(url) {
+
+        const wait = rateLimitUntil - Date.now();
+
+        if (wait > 0) {
+            await sleep(wait);
+        }
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+            () => controller.abort(),
+            REQUEST_TIMEOUT
+        );
+
+        metrics.requests++;
+
+        try {
+
+            const response = await fetch(url, {
+                cache: "no-store",
+                signal: controller.signal
+            });
+
+            if (!response.ok) {
+
+                const error = new Error(
+                    "HTTP " + response.status
+                );
+
+                error.status = response.status;
+
+                if (response.status === 429) {
+
+                    metrics.rateLimits++;
+
+                    const header =
+                        response.headers.get("Retry-After");
+
+                    let delay = RATE_LIMIT_DELAY;
+
+                    if (header !== null) {
+
+                        const seconds = Number(header);
+
+                        if (Number.isFinite(seconds)) {
+
+                            delay = Math.max(
+                                delay,
+                                seconds * 1000
+                            );
+
+                        } else {
+
+                            const date = Date.parse(header);
+
+                            if (Number.isFinite(date)) {
+
+                                delay = Math.max(
+                                    delay,
+                                    date - Date.now()
+                                );
+
+                            }
+                        }
+                    }
+
+                    rateLimitUntil = Math.max(
+                        rateLimitUntil,
+                        Date.now() + delay
+                    );
+
+                }
+
+                throw error;
+
+            }
+
+            const data = await response.json();
+
+            if (
+                !data ||
+                typeof data !== "object" ||
+                data.success === false ||
+                (
+                    typeof data.exit_code === "number" &&
+                    data.exit_code !== 0
+                )
+            ) {
+
+                throw new Error(
+                    "Invalid API or contract response"
+                );
+
+            }
+
+            return data;
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+                metrics.timeouts++;
+            }
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timeout);
+
+        }
+
+    }
+
+    function canRetry(error) {
+
+        return (
+            error.name === "AbortError" ||
+            error instanceof TypeError ||
+            error.status === 408 ||
+            error.status === 429 ||
+            (
+                error.status >= 500 &&
+                error.status <= 599
+            )
+        );
+
+    }
+
+    async function fetchJSON(url) {
+
+        const saved = cache.get(url);
+
+        if (
+            saved &&
+            Date.now() - saved.time < CACHE_TTL
+        ) {
+
+            metrics.cacheHits++;
+
+            return saved.data;
+
+        }
+
+        if (pending.has(url)) {
+
+            metrics.sharedRequests++;
+
+            return pending.get(url);
+
+        }
+
+        const request = (async function () {
+
+            for (
+                let attempt = 0;
+                attempt <= MAX_RETRIES;
+                attempt++
+            ) {
+
+                try {
+
+                    const data =
+                        await requestJSON(url);
+
+                    cache.set(url, {
+                        data,
+                        time: Date.now()
+                    });
+
+                    if (attempt > 0) {
+                        metrics.recoveries++;
+                    }
+
+                    return data;
+
+                } catch (error) {
+
+                    if (
+                        attempt >= MAX_RETRIES ||
+                        !canRetry(error)
+                    ) {
+
+                        metrics.errors++;
+
+                        throw error;
+
+                    }
+
+                    metrics.retries++;
+
+                    await sleep(RETRY_DELAY);
+
+                }
+
+            }
+
+        })();
+
+        pending.set(url, request);
+
+        try {
+
+            return await request;
+
+        } finally {
+
+            pending.delete(url);
+
+        }
+
+    }
+
+    window.RuggedCore = {
+
+        version: "1.1",
+
+        fetchJSON,
+
+        getMetrics: () => ({ ...metrics }),
+
+        getCacheStatus: () =>
+            Array.from(cache.entries()).map(
+                ([url, entry]) => ({
+
+                    url,
+
+                    ageSeconds: Math.floor(
+                        (Date.now() - entry.time) / 1000
+                    ),
+
+                    fresh:
+                        Date.now() - entry.time < CACHE_TTL,
+
+                    updated:
+                        new Date(entry.time).toISOString()
+
+                })
+            )
+
+    };
+
+    console.info(
+        "RUGGED CORE DATA ENGINE v1.1 READY"
+    );
+
+})();
+</script>
+
+<!-- RUGGED CORE DATA ENGINE v1.1 END --> 
+</head>
+<body>
+<img src="logo.png" alt="RUGGED" style="width:280px; max-width:90%; border-radius:20px;">
+   <h1 translate="no" class="notranslate" style="font-size:36px; margin:15px 0;">RUGGED</h1>
+    <!-- RUGGED SYSTEM STATUS v1.0 START -->
+
+<div id="rugSystemPanel" style="
+    max-width:900px;
+    margin:20px auto;
+    padding:15px;
+    background:#101010;
+    border:1px solid #660000;
+    border-radius:12px;
+    text-align:center;
+">
+
+    <div style="
+        color:#ff3333;
+        font-size:14px;
+        font-weight:bold;
+        letter-spacing:2px;
+    ">
+        RUGGED SYSTEM STATUS
+    </div>
+
+    <div id="rugSystemStatus" style="
+        color:#00aaff;
+        font-size:18px;
+        font-weight:bold;
+        margin:12px 0;
+    ">
+        ● INITIALIZING / ИНИЦИАЛИЗАЦИЯ
+    </div>
+
+    <div style="color:#999;font-size:12px;">
+        Last successful update /
+        Последнее успешное обновление
+    </div>
+
+    <div id="rugSystemUpdated" style="
+        color:#ffffff;
+        font-size:13px;
+        margin-top:5px;
+    ">
+        —
+    </div>
+
+    <div id="rugSystemSources" style="
+        color:#999;
+        font-size:12px;
+        margin-top:10px;
+    ">
+        Data sources / Источники данных: — / 2
+    </div>
+
+</div>
+
+<!-- RUGGED SYSTEM STATUS v1.0 END -->
+    <!-- RUGGED SYSTEM STATUS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+window.RuggedSystem = {
+
+    isLive: function () {
+
+        const core = window.RuggedCore;
+
+        if (!core || navigator.onLine === false) {
+
+            return false;
+
+        }
+
+        const fresh = core.getCacheStatus().filter(
+           entry => entry.ageSeconds < 90
+        );
+
+        return fresh.length === 2;
+
+    }
+
+};
+    function updateSystemStatus() {
+
+        const core = window.RuggedCore;
+
+        if (!core) return;
+
+        const cache = core.getCacheStatus();
+
+        const fresh = cache.filter(
+            entry => entry.ageSeconds < 90
+        );
+
+        const status =
+            document.getElementById("rugSystemStatus");
+
+        const updated =
+            document.getElementById("rugSystemUpdated");
+
+        const sources =
+            document.getElementById("rugSystemSources");
+
+        sources.textContent =
+            "Data sources / Источники данных: " +
+            fresh.length + " / 2";
+   if (navigator.onLine === false) {
+
+    status.textContent =
+        "● OFFLINE / НЕТ ПОДКЛЮЧЕНИЯ";
+
+    status.style.color = "#ff3333";
+
+    return;
+
+}     
+const stale = cache.some(
+    entry => entry.ageSeconds >= 90
+);
+
+if (fresh.length < 2 && stale) {
+
+    status.textContent =
+        "● STALE DATA / УСТАРЕВШИЕ ДАННЫЕ";
+
+    status.style.color = "#ffcc00";
+
+    return;
+
+}
+        if (fresh.length < 2) {
+
+    status.textContent =
+        "● UPDATING / ОБНОВЛЕНИЕ ДАННЫХ";
+
+    status.style.color = "#00aaff";
+
+    return;
+
+}
+
+if (fresh.length === 2) {
+
+            status.textContent =
+                "● LIVE / СИСТЕМА В СЕТИ";
+
+            status.style.color = "#00ff66";
+
+            const oldest = fresh
+                .map(entry => entry.updated)
+                .sort()[0];
+
+            updated.textContent =
+                oldest.replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        }
+
+    }
+
+    updateSystemStatus();
+
+    setInterval(updateSystemStatus, 1000);
+
+})();
+</script>
+
+<!-- RUGGED SYSTEM STATUS ENGINE v1.0 END -->
+    <style>
+.tokenBox{max-width:800px;margin:20px auto;padding:24px;background:#111;border:1px solid #ff3333;border-radius:12px;box-sizing:border-box;overflow-wrap:anywhere}.tokenGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tokenCard{padding:16px;border:1px solid #444;border-radius:10px;background:#080808}.tokenCard strong{display:block;color:#ff3333;margin-top:12px;font-size:22px}.tokenBox p{font-size:15px}.tokenBox button{background:#171717;color:white;border:1px solid #ff3333;border-radius:8px;padding:12px;cursor:pointer}.tokenBox button:disabled{opacity:.5}.tokenChart{width:230px;max-width:100%;margin:auto;display:block}.tokenChart circle[tabindex]{cursor:pointer}.tokenChart circle[tabindex]:focus{outline:none;stroke-width:36}.tokenChart circle[tabindex]:hover{stroke-width:36}@media(max-width:600px){body{padding:20px 10px}.tokenBox{padding:14px}.tokenGrid{grid-template-columns:1fr}}
+</style>
+<a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
+<main class="tokenBox"><h2>TOKENOMICS / ТОКЕНОМИКА</h2>
+<p>Contract allocation / Распределение по контракту</p>
+<svg class="tokenChart" viewBox="0 0 200 200" role="group" aria-label="Contract allocation / Распределение по контракту">
+<circle cx="100" cy="100" r="70" fill="none" stroke="#ff3333" stroke-width="30" pathLength="100" stroke-dasharray="80 20" transform="rotate(-90 100 100)" tabindex="0" role="button" aria-label="Bonding curve 80%" data-allocation="curve"/><circle cx="100" cy="100" r="70" fill="none" stroke="#ffd700" stroke-width="30" pathLength="100" stroke-dasharray="20 80" stroke-dashoffset="-80" transform="rotate(-90 100 100)" tabindex="0" role="button" aria-label="Liquidity 20%" data-allocation="liquidity"/><text x="100" y="96" text-anchor="middle" fill="white" font-size="24">1B</text><text x="100" y="116" text-anchor="middle" fill="#aaa" font-size="12">RUGGED</text></svg>
+<button data-allocation="curve">🔴 80% — Bonding Curve</button> <button data-allocation="liquidity">🟡 20% — Liquidity / Ликвидность</button>
+<p id="allocationDetail" aria-live="polite">Select a segment / Выберите сегмент</p>
+<p>800,000,000 + 200,000,000 = 1,000,000,000 RUGGED</p><p style="color:#aaa">Planned contract allocation, not actual holder distribution or proof of deposited liquidity. / Распределение по контракту, а не фактическое распределение между держателями или подтверждение внесения ликвидности.</p>
+<h2>LIVE TOKEN DATA / ДАННЫЕ ТОКЕНА</h2><p id="tokenStatus" role="status">WAITING / ОЖИДАНИЕ</p><div class="tokenGrid">
+<div class="tokenCard">MAXIMUM SUPPLY / МАКСИМАЛЬНАЯ ЭМИССИЯ<strong id="token-max">—</strong></div>
+<div class="tokenCard">CURRENT SUPPLY / ТЕКУЩАЯ ЭМИССИЯ<strong id="token-supply">—</strong></div>
+<div class="tokenCard">CURVE REMAINING / ОСТАЛОСЬ НА КРИВОЙ<strong id="token-remaining">—</strong></div>
+<div class="tokenCard">HOLDERS / ДЕРЖАТЕЛИ<strong id="token-holders">—</strong></div>
+<div class="tokenCard">BUY FEE / КОМИССИЯ ПОКУПКИ<strong id="token-buy">—</strong></div>
+<div class="tokenCard">SELL FEE / КОМИССИЯ ПРОДАЖИ<strong id="token-sell">—</strong></div>
+</div><p id="tokenTime">—</p><button id="tokenRefresh">REFRESH / ОБНОВИТЬ</button><p>Auto refresh / Автообновление: 60 sec.</p><p style="color:#aaa">Fees refer to the bonding curve, not DEX trading. / Комиссии относятся к bonding curve, а не к торговле на DEX.</p><h3 style="color:#ff3333">TRUST NOBODY. VERIFY EVERYTHING.</h3></main>
+<a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a><footer>RUGGED TON — 2026</footer>
+<script>
+(function(){"use strict";
+const address="EQDyjdnLFsuk0iCy2X9Jm8wAuATODooQuZN1oLMYcmviy3HH", api="https://tonapi.io/v2", ids=["max","supply","remaining","holders","buy","sell"];
+const el=id=>document.getElementById(id); const set=(id,v)=>el("token-"+id).textContent=v;
+const fmt=n=>{const whole=n/1000000000n, fraction=(n%1000000000n).toString().padStart(9,"0").replace(/0+$/,"");return whole.toLocaleString("en-US")+(fraction?"."+fraction:"")+" RUGGED";};
+function stack(d,i){if(!d.success||d.exit_code!==0||d.stack?.[i]?.type!=="num")throw Error("Invalid getter");return BigInt(d.stack[i].num);}
+function status(t,c){el("tokenStatus").textContent=t;el("tokenStatus").style.color=c;}
+let loading=false,last=0;
+function clear(){ids.forEach(id=>set(id,"—"));}
+async function update(){if(loading)return;loading=true;el("tokenRefresh").disabled=true;status("UPDATING / ОБНОВЛЕНИЕ","#00aaff");try{
+const [b,j]=await Promise.all([RuggedCore.fetchJSON(api+"/blockchain/accounts/"+address+"/methods/get_bcl_data"),RuggedCore.fetchJSON(api+"/jettons/"+address)]);
+const supply=stack(b,1),threshold=stack(b,2),reserve=stack(b,3),buy=stack(b,8),sell=stack(b,9),phase=stack(b,11);
+if(threshold!==800000000000000000n||reserve!==200000000000000000n||supply<0n||supply>threshold+reserve||buy<0n||buy>10000n||sell<0n||sell>10000n||![0n,1n,2n].includes(phase)||(phase===0n&&supply>threshold)||!Number.isSafeInteger(j.holders_count)||j.holders_count<0||navigator.onLine===false)throw Error("Invalid token data");
+set("max",fmt(threshold+reserve));set("supply",fmt(supply));set("remaining",phase===0n?fmt(threshold-supply):"0 RUGGED");set("holders",j.holders_count.toLocaleString("en-US"));set("buy",Number(buy)/100+"%");set("sell",Number(sell)/100+"%");
+last=Math.min(...RuggedCore.getCacheStatus().map(e=>Date.parse(e.updated)));el("tokenTime").textContent="Data time / Время данных: "+new Date(last).toISOString().replace("T"," ").slice(0,19)+" UTC";status("LIVE / ДАННЫЕ ПОЛУЧЕНЫ","#00ff66");
+}catch(e){clear();last=0;status("DATA ERROR / ОШИБКА ДАННЫХ","#ff3333");console.error(e);}finally{loading=false;el("tokenRefresh").disabled=false;}}
+function protect(){if(!navigator.onLine||last&&Date.now()-last>=90000){clear();status(!navigator.onLine?"OFFLINE / НЕТ ПОДКЛЮЧЕНИЯ":"STALE DATA / УСТАРЕВШИЕ ДАННЫЕ","#ffcc00");}}
+function select(e){el("allocationDetail").textContent=e.currentTarget.dataset.allocation==="curve"?"800,000,000 RUGGED — 80% — Bonding Curve / Кривая":"200,000,000 RUGGED — 20% — Liquidity allocation / Резерв ликвидности";}
+document.querySelectorAll("[data-allocation]").forEach(e=>{e.addEventListener("click",select);if(e.tagName.toLowerCase()==="circle")e.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(ev);}});});el("tokenRefresh").addEventListener("click",update);window.addEventListener("online",update);window.addEventListener("offline",protect);update();setInterval(update,60000);setInterval(protect,1000);
+})();</script></body></html>
