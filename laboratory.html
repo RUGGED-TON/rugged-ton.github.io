@@ -1588,8 +1588,12 @@ pointHoverRadius: 8,
 
                                 const point = items[0].raw;
 
-                                return point.date ||
-                                    "HISTORICAL AVERAGE / ИСТОРИЧЕСКОЕ СРЕДНЕЕ";
+                               if (point.scenario) {
+    return "HYPOTHETICAL SCENARIO / УСЛОВНЫЙ СЦЕНАРИЙ";
+}
+
+return point.date ||
+    "HISTORICAL AVERAGE / ИСТОРИЧЕСКОЕ СРЕДНЕЕ";
 
                             },
 
@@ -1617,9 +1621,11 @@ pointHoverRadius: 8,
                                     point.y.toFixed(2) + "%"
                                 );
 
-                                lines.push(
-                                    "Day / День: " + point.x
-                                );
+                                if (!point.scenario) {
+    lines.push(
+        "Day / День: " + point.x
+    );
+}
 
                                 if (Number.isFinite(point.samples)) {
 
