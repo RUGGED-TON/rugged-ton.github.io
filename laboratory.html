@@ -63,6 +63,94 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 <article class="lab-card"><h3>RUGGED SCENARIO MODEL</h3><p>Hypothetical stress tests.<br>Условные стресс-сценарии.</p><span class="badge">PLANNED / ЗАПЛАНИРОВАНО</span></article>
 </div>
 </section>
+ <!-- BTC HISTORICAL CYCLE CHART v1.0 START -->
+
+<style>
+
+#btcCycleChartBox {
+    position: relative;
+    width: 100%;
+    height: 450px;
+    background: #080808;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+#btcCycleChartStatus {
+    color: #ffcc00;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+@media (max-width: 700px) {
+
+    #btcCycleChartBox {
+        height: 320px;
+        padding: 5px;
+    }
+
+}
+
+</style>
+
+<section class="lab-panel" id="btcCycleSection">
+
+    <h2>BTC HISTORICAL CYCLE CHART v1.0</h2>
+
+    <p class="note">
+        Comparison of four Bitcoin cycles.<br>
+        Сравнение четырёх циклов Bitcoin.
+    </p>
+
+    <p id="btcCycleChartStatus">
+        WAITING FOR CHART ENGINE /
+        ОЖИДАНИЕ ГРАФИЧЕСКОГО ДВИЖКА
+    </p>
+
+    <div id="btcCycleChartBox">
+
+        <canvas id="btcCycleCanvas"></canvas>
+
+    </div>
+
+    <p class="note" style="color:#ff3333">
+        ● 2013–2015
+    </p>
+
+    <p class="note" style="color:#ffaa00">
+        ● 2017–2018
+    </p>
+
+    <p class="note" style="color:#00aaff">
+        ● 2021–2022
+    </p>
+
+    <p class="note" style="color:#00ff66">
+        ● 2025–2026 — INCOMPLETE / НЕ ЗАВЕРШЁН
+    </p>
+
+    <p class="note">
+        Peak = 100% | Peak day = 0<br>
+        Максимум = 100% | День максимума = 0
+    </p>
+
+    <p class="note">
+        Source / Источник: Coin Metrics — PriceUSD
+    </p>
+
+    <p class="note" id="btcCycleDataThrough">
+        Data through / Данные до: —
+    </p>
+
+    <p class="note">
+        Historical comparison, not a price forecast.<br>
+        Историческое сравнение, а не прогноз цены.
+    </p>
+
+</section>
+
+<!-- BTC HISTORICAL CYCLE CHART v1.0 END -->   
 <section class="lab-panel"><h2>RESEARCH PRINCIPLES / ПРИНЦИПЫ ИССЛЕДОВАНИЯ</h2><p class="note">Historical results do not predict future prices. Models are not guarantees of returns. Historical sources and calculation methods will be documented before results are published.<br>Исторические результаты не предсказывают будущие цены. Модели не гарантируют доходность. Источники и методы расчёта будут указаны до публикации результатов.</p></section>
 </main>
 <a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
