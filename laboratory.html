@@ -230,5 +230,126 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 </script>
 
 <!-- BTC HISTORICAL DATABASE v1.0 END -->
+ <!-- BTC HISTORY LOADER v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    let history = null;
+
+    async function loadHistory() {
+
+        try {
+
+            const response = await fetch(
+                "./btc-history.json"
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "HTTP " + response.status
+                );
+            }
+
+            const data = await response.json();
+
+            if (
+                data.source !== "Coin Metrics" ||
+                data.metric !== "PriceUSD" ||
+                data.currency !== "USD" ||
+                !Array.isArray(data.prices) ||
+                data.prices.length === 0 ||
+                data.prices.length !== data.count
+            ) {
+                throw new Error("Invalid BTC database");
+            }
+
+            const valid = data.prices.every(
+                (row, index, rows) =>
+                    Array.isArray(row) &&
+                    row.length === 2 &&
+                    typeof row[0] === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(row[0]) &&
+                    Number.isFinite(row[1]) &&
+                    row[1] > 0 &&
+                    (
+                        index === 0 ||
+                        row[0] > rows[index - 1][0]
+                    )
+            );
+
+            if (!valid) {
+                throw new Error("Invalid BTC prices");
+            }
+
+            history = data;
+
+            console.info(
+                "BTC HISTORY LOADER v1.0 READY"
+            );
+
+            console.info(
+                "BTC RECORDS LOADED:",
+                history.prices.length
+            );
+
+        } catch (error) {
+
+            history = null;
+
+            console.error(
+                "BTC HISTORY LOAD ERROR:",
+                error
+            );
+
+        }
+
+    }
+
+    window.RuggedLabHistory = {
+
+        version: "1.0",
+
+        isReady: function () {
+            return history !== null;
+        },
+
+        getInfo: function () {
+
+            if (!history) return null;
+
+            return {
+                source: history.source,
+                metric: history.metric,
+                currency: history.currency,
+                count: history.prices.length,
+                firstDate: history.prices[0][0],
+                lastDate: history.prices[
+                    history.prices.length - 1
+                ][0]
+            };
+
+        },
+
+        getPrices: function () {
+
+            if (!history) return [];
+
+            return history.prices.map(
+                row => [...row]
+            );
+
+        }
+
+    };
+
+    loadHistory();
+
+})();
+</script>
+
+<!-- BTC HISTORY LOADER v1.0 END -->   
 </body>
 </html>
