@@ -1706,5 +1706,160 @@ pointHoverRadius: 8,
 </script>
 
 <!-- BTC CYCLE CHART ENGINE v1.0 END -->
+    <!-- BTC SCENARIO MODEL ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    let attempts = 0;
+
+    const status =
+        document.getElementById("btcScenarioStatus");
+
+    function setText(id, value) {
+
+        document.getElementById(id).textContent = value;
+
+    }
+
+    function formatPrice(value) {
+
+        return "$" + value.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    }
+
+    function calculate() {
+
+        const cycles =
+            window.RuggedLabAnalysis.getCycles();
+
+        const averages =
+            window.RuggedLabAnalysis.getAverages();
+
+        const info =
+            window.RuggedLabHistory.getInfo();
+
+        const current = cycles.find(
+            cycle => cycle.id === 4
+        );
+
+        if (!current || !averages || !info) {
+
+            throw new Error("Insufficient scenario data");
+
+        }
+
+        const modelA =
+            window.RuggedLab.calculateScenario(
+                current.peakPrice,
+                averages.averageDrawdown
+            );
+
+        const modelB =
+            window.RuggedLab.calculateScenario(
+                current.peakPrice,
+                averages.lastTwoAverage
+            );
+
+        setText(
+            "btcScenarioPeak",
+            formatPrice(current.peakPrice)
+        );
+
+        setText(
+            "btcScenarioPeakDate",
+            current.peakDate
+        );
+
+        setText(
+            "btcScenarioDrawdownThree",
+            "−" + averages.averageDrawdown.toFixed(4) + "%"
+        );
+
+        setText(
+            "btcScenarioDrawdownTwo",
+            "−" + averages.lastTwoAverage.toFixed(4) + "%"
+        );
+
+        setText(
+            "btcScenarioPriceThree",
+            formatPrice(modelA)
+        );
+
+        setText(
+            "btcScenarioPriceTwo",
+            formatPrice(modelB)
+        );
+
+        setText(
+            "btcScenarioDataThrough",
+            "Data through / Данные до: " + info.lastDate
+        );
+
+        status.textContent =
+            "● SCENARIOS CALCULATED / СЦЕНАРИИ РАССЧИТАНЫ";
+
+        status.style.color = "#00ff66";
+
+        console.info(
+            "BTC SCENARIO MODEL ENGINE v1.0 READY"
+        );
+
+    }
+
+    function initialize() {
+
+        if (
+            window.RuggedLabAnalysis &&
+            window.RuggedLabAnalysis.isReady()
+        ) {
+
+            try {
+
+                calculate();
+
+            } catch (error) {
+
+                status.textContent =
+                    "SCENARIO ERROR / ОШИБКА РАСЧЁТА";
+
+                status.style.color = "#ff3333";
+
+                console.error(error);
+
+            }
+
+            return;
+
+        }
+
+        attempts++;
+
+        if (attempts >= 120) {
+
+            status.textContent =
+                "DATA TIMEOUT / ДАННЫЕ НЕДОСТУПНЫ";
+
+            status.style.color = "#ff3333";
+
+            return;
+
+        }
+
+        setTimeout(initialize, 500);
+
+    }
+
+    initialize();
+
+})();
+</script>
+
+<!-- BTC SCENARIO MODEL ENGINE v1.0 END -->
 </body>
 </html>
