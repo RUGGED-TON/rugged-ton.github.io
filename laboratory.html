@@ -825,20 +825,34 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 
                 plugins: {
 
-                    legend: {
+                   legend: {
 
-                        position: "top",
+    position: "top",
 
-                        labels: {
+    onClick: function(event, legendItem, legend) {
 
-                            color: "#ffffff",
+        const chart = legend.chart;
 
-                            usePointStyle: true
+        const index = legendItem.datasetIndex;
 
-                        }
+        chart.setDatasetVisibility(
+            index,
+            !chart.isDatasetVisible(index)
+        );
 
-                    },
+        chart.update();
 
+    },
+
+    labels: {
+
+        color: "#ffffff",
+
+        usePointStyle: true
+
+    }
+
+},
                     tooltip: {
 
                         callbacks: {
