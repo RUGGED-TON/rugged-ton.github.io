@@ -525,6 +525,116 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 </script>
 
 <!-- BTC DRAWDOWN ANALYSIS v1.0 END -->
+    <!-- BTC SCENARIO MODEL v1.0 START -->
+
+<style>
+
+.btcScenarioValue {
+    color: #ffcc00;
+    font-size: 30px;
+    font-weight: bold;
+    margin: 15px 0;
+    overflow-wrap: anywhere;
+}
+
+#btcScenarioStatus {
+    color: #ffcc00;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+</style>
+
+<section class="lab-panel" id="btcScenarioSection">
+
+    <h2>BTC SCENARIO MODEL v1.0</h2>
+
+    <p class="note">
+        Mathematical scenarios based on historical drawdowns.<br>
+        Математические сценарии на основе исторических падений.
+    </p>
+
+    <p id="btcScenarioStatus">
+        WAITING FOR DATA / ОЖИДАНИЕ ДАННЫХ
+    </p>
+
+    <article class="lab-card">
+
+        <h3>
+            REFERENCE PEAK<br>
+            ИСХОДНЫЙ МАКСИМУМ
+        </h3>
+
+        <div class="btcScenarioValue"
+             id="btcScenarioPeak">—</div>
+
+        <p class="note"
+           id="btcScenarioPeakDate">—</p>
+
+    </article>
+
+    <div class="lab-grid" style="margin-top:15px">
+
+        <article class="lab-card">
+
+            <h3>
+                MODEL A — 3 CYCLES<br>
+                МОДЕЛЬ A — 3 ЦИКЛА
+            </h3>
+
+            <p id="btcScenarioDrawdownThree">—</p>
+
+            <div class="btcScenarioValue"
+                 id="btcScenarioPriceThree">—</div>
+
+            <p class="note">
+                Hypothetical bottom<br>
+                Условный минимум
+            </p>
+
+        </article>
+
+        <article class="lab-card">
+
+            <h3>
+                MODEL B — LAST 2 CYCLES<br>
+                МОДЕЛЬ B — 2 ПОСЛЕДНИХ ЦИКЛА
+            </h3>
+
+            <p id="btcScenarioDrawdownTwo">—</p>
+
+            <div class="btcScenarioValue"
+                 id="btcScenarioPriceTwo">—</div>
+
+            <p class="note">
+                Hypothetical bottom<br>
+                Условный минимум
+            </p>
+
+        </article>
+
+    </div>
+
+    <p class="note">
+        Scenario = Peak × (1 − Drawdown / 100)
+    </p>
+
+    <p class="note" id="btcScenarioDataThrough">
+        Data through / Данные до: —
+    </p>
+
+    <p class="note">
+        Source / Источник: Coin Metrics — PriceUSD
+    </p>
+
+    <p class="note" style="color:#ffcc00">
+        MATHEMATICAL SCENARIO — NOT A FORECAST<br>
+        МАТЕМАТИЧЕСКИЙ СЦЕНАРИЙ — НЕ ПРОГНОЗ
+    </p>
+
+</section>
+
+<!-- BTC SCENARIO MODEL v1.0 END -->
 <section class="lab-panel"><h2>RESEARCH PRINCIPLES / ПРИНЦИПЫ ИССЛЕДОВАНИЯ</h2><p class="note">Historical results do not predict future prices. Models are not guarantees of returns. Historical sources and calculation methods will be documented before results are published.<br>Исторические результаты не предсказывают будущие цены. Модели не гарантируют доходность. Источники и методы расчёта будут указаны до публикации результатов.</p></section>
 </main>
 <a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
