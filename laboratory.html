@@ -350,6 +350,273 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 })();
 </script>
 
-<!-- BTC HISTORY LOADER v1.0 END -->   
+<!-- BTC HISTORY LOADER v1.0 END --> 
+    <!-- BTC CYCLE ANALYSIS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const DAY = 86400000;
+
+    const periods = [
+
+        {
+            id: 1,
+            start: "2013-01-01",
+            end: "2015-12-31"
+        },
+
+        {
+            id: 2,
+            start: "2017-01-01",
+            end: "2018-12-31"
+        },
+
+        {
+            id: 3,
+            start: "2021-01-01",
+            end: "2022-12-31"
+        },
+
+        {
+            id: 4,
+            start: "2025-01-01",
+            end: "2026-12-31"
+        }
+
+    ];
+
+    let results = [];
+
+    function calculateCycles() {
+
+        if (!window.RuggedLabHistory.isReady()) {
+            throw new Error("BTC history not ready");
+        }
+
+        const prices =
+            window.RuggedLabHistory.getPrices();
+
+        const info =
+            window.RuggedLabHistory.getInfo();
+
+        const definitions =
+            window.RuggedLabData.getCycles();
+
+        const calculated = periods.map(period => {
+
+            const definition = definitions.find(
+                cycle => cycle.id === period.id
+            );
+
+            const rows = prices.filter(
+                row =>
+                    row[0] >= period.start &&
+                    row[0] <= period.end
+            );
+
+            if (rows.length < 2) {
+                throw new Error(
+                    "Insufficient cycle data"
+                );
+            }
+
+            const peak = rows.reduce(
+                (max, row) =>
+                    row[1] > max[1] ? row : max
+            );
+
+            const afterPeak = rows.filter(
+                row => row[0] >= peak[0]
+            );
+
+            const bottom = afterPeak.reduce(
+                (min, row) =>
+                    row[1] < min[1] ? row : min
+            );
+
+            const drawdown =
+                window.RuggedLab.calculateDrawdown(
+                    peak[1],
+                    bottom[1]
+                );
+
+            const duration = Math.round(
+                (
+                    Date.parse(bottom[0]) -
+                    Date.parse(peak[0])
+                ) / DAY
+            );
+
+            const completeCoverage =
+                rows[0][0] === period.start &&
+                rows[rows.length - 1][0] === period.end &&
+                rows.length === Math.round(
+                    (
+                        Date.parse(period.end) -
+                        Date.parse(period.start)
+                    ) / DAY
+                ) + 1;
+
+            return {
+
+                id: period.id,
+
+                name: definition.name,
+
+                color: definition.color,
+
+                peakDate: peak[0],
+
+                peakPrice: peak[1],
+
+                bottomDate: bottom[0],
+
+                bottomPrice: bottom[1],
+
+                drawdown,
+
+                duration,
+
+                completed: definition.completed,
+
+                completeCoverage,
+
+                source: info.source,
+
+                dataThrough: rows[
+                    rows.length - 1
+                ][0],
+
+                records: rows.length
+
+            };
+
+        });
+
+        results = calculated;
+
+        console.info(
+            "BTC CYCLE ANALYSIS ENGINE v1.0 READY"
+        );
+
+        return results.map(
+            cycle => ({ ...cycle })
+        );
+
+    }
+
+    function getAverages() {
+
+        const completed = results.filter(
+            cycle =>
+                cycle.completed &&
+                cycle.completeCoverage
+        );
+
+        if (completed.length !== 3) {
+            return null;
+        }
+
+        const lastTwo = completed.slice(-2);
+
+        return {
+
+            completedCycles: completed.length,
+
+            averageDrawdown:
+                window.RuggedLab.calculateAverage(
+                    completed.map(
+                        cycle => cycle.drawdown
+                    )
+                ),
+
+            lastTwoAverage:
+                window.RuggedLab.calculateAverage(
+                    lastTwo.map(
+                        cycle => cycle.drawdown
+                    )
+                ),
+
+            averageDuration:
+                window.RuggedLab.calculateAverage(
+                    completed.map(
+                        cycle => cycle.duration
+                    )
+                )
+
+        };
+
+    }
+
+    window.RuggedLabAnalysis = {
+
+        version: "1.0",
+
+        isReady: function () {
+            return results.length === 4;
+        },
+
+        getCycles: function () {
+
+            return results.map(
+                cycle => ({ ...cycle })
+            );
+
+        },
+
+        getAverages,
+
+        calculateCycles
+
+    };
+
+    let attempts = 0;
+
+    function initialize() {
+
+        if (window.RuggedLabHistory.isReady()) {
+
+            try {
+
+                calculateCycles();
+
+            } catch (error) {
+
+                console.error(
+                    "BTC CYCLE ANALYSIS ERROR:",
+                    error
+                );
+
+            }
+
+            return;
+
+        }
+
+        attempts++;
+
+        if (attempts >= 120) {
+
+            console.error(
+                "BTC HISTORY WAIT TIMEOUT"
+            );
+
+            return;
+
+        }
+
+        setTimeout(initialize, 500);
+
+    }
+
+    initialize();
+
+})();
+</script>
+
+<!-- BTC CYCLE ANALYSIS ENGINE v1.0 END -->
 </body>
 </html>
