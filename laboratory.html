@@ -1306,7 +1306,36 @@ pointHoverRadius: 8,
             };
 
         });
+               const averageModels =
+            window.RuggedLabAverage.getModels();
 
+        averageModels.forEach(model => {
+
+            datasets.push({
+
+                label: model.name,
+
+                data: model.points,
+
+                borderColor: model.color,
+
+                backgroundColor: model.color,
+
+                borderWidth: 3,
+
+                borderDash: [8, 5],
+
+                pointRadius: 0,
+
+                pointHoverRadius: 6,
+
+                tension: 0,
+
+                fill: false
+
+            });
+
+        });
         if (chart) {
             chart.destroy();
         }
@@ -1371,9 +1400,12 @@ pointHoverRadius: 8,
 
                         callbacks: {
 
-                            title: function(items) {
+                                                      title: function(items) {
 
-                                return items[0].raw.date;
+                                const point = items[0].raw;
+
+                                return point.date ||
+                                    "HISTORICAL AVERAGE / ИСТОРИЧЕСКОЕ СРЕДНЕЕ";
 
                             },
 
@@ -1381,25 +1413,40 @@ pointHoverRadius: 8,
 
                                 const point = context.raw;
 
-                                return [
-
-                                    context.dataset.label,
-
-                                    "BTC: $" +
-                                    point.price.toLocaleString(
-                                        "en-US",
-                                        {
-                                            maximumFractionDigits: 2
-                                        }
-                                    ),
-
-                                    "Peak / Максимум: " +
-                                    point.y.toFixed(2) + "%",
-
-                                    "Day / День: " +
-                                    point.x
-
+                                const lines = [
+                                    context.dataset.label
                                 ];
+
+                                if (Number.isFinite(point.price)) {
+
+                                    lines.push(
+                                        "BTC: $" +
+                                        point.price.toLocaleString("en-US", {
+                                            maximumFractionDigits: 2
+                                        })
+                                    );
+
+                                }
+
+                                lines.push(
+                                    "Peak / Максимум: " +
+                                    point.y.toFixed(2) + "%"
+                                );
+
+                                lines.push(
+                                    "Day / День: " + point.x
+                                );
+
+                                if (Number.isFinite(point.samples)) {
+
+                                    lines.push(
+                                        "Cycles / Циклы: " +
+                                        point.samples
+                                    );
+
+                                }
+
+                                return lines;
 
                             }
 
