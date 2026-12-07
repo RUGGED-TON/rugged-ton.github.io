@@ -1446,6 +1446,80 @@ pointHoverRadius: 8,
             });
 
         });
+               // BTC SCENARIO VISUALIZATION v1.0 START
+
+        const scenarioAverages =
+            window.RuggedLabAnalysis.getAverages();
+
+        const currentCycle = cycles.find(
+            cycle => cycle.id === 4
+        );
+
+        if (scenarioAverages && currentCycle) {
+
+            const scenarioModels = [
+
+                {
+                    name: "SCENARIO A — 3 CYCLES",
+                    color: "#ffffff",
+                    drawdown: scenarioAverages.averageDrawdown
+                },
+
+                {
+                    name: "SCENARIO B — LAST 2 CYCLES",
+                    color: "#3388ff",
+                    drawdown: scenarioAverages.lastTwoAverage
+                }
+
+            ];
+
+            scenarioModels.forEach(model => {
+
+                const price =
+                    window.RuggedLab.calculateScenario(
+                        currentCycle.peakPrice,
+                        model.drawdown
+                    );
+
+                const level = 100 - model.drawdown;
+
+                datasets.push({
+
+                    label: model.name,
+
+                    data: Array.from(
+                        { length: 381 },
+                        (_, day) => ({
+                            x: day,
+                            y: level,
+                            price: price,
+                            scenario: true
+                        })
+                    ),
+
+                    borderColor: model.color,
+
+                    backgroundColor: model.color,
+
+                    borderWidth: 2,
+
+                    borderDash: [12, 6],
+
+                    pointRadius: 0,
+
+                    pointHoverRadius: 5,
+
+                    tension: 0,
+
+                    fill: false
+
+                });
+
+            });
+
+        }
+
+        // BTC SCENARIO VISUALIZATION v1.0 END 
         if (chart) {
             chart.destroy();
         }
