@@ -68,5 +68,80 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 <a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
 <h3 style="color:#ff3333">TRUST NOBODY. VERIFY EVERYTHING.</h3>
 <footer>RUGGED TON — 2026</footer>
+    <!-- BTC HISTORICAL DATA ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    function calculateDrawdown(peak, bottom) {
+
+        if (
+            !Number.isFinite(peak) ||
+            !Number.isFinite(bottom) ||
+            peak <= 0 ||
+            bottom < 0 ||
+            bottom > peak
+        ) {
+            throw new Error("Invalid price data");
+        }
+
+        return ((peak - bottom) / peak) * 100;
+
+    }
+
+    function calculateAverage(values) {
+
+        if (
+            !Array.isArray(values) ||
+            values.length === 0 ||
+            !values.every(Number.isFinite)
+        ) {
+            throw new Error("Invalid historical data");
+        }
+
+        return values.reduce(
+            (sum, value) => sum + value, 0
+        ) / values.length;
+
+    }
+
+    function calculateScenario(peak, drawdown) {
+
+        if (
+            !Number.isFinite(peak) ||
+            !Number.isFinite(drawdown) ||
+            peak <= 0 ||
+            drawdown < 0 ||
+            drawdown > 100
+        ) {
+            throw new Error("Invalid scenario");
+        }
+
+        return peak * (1 - drawdown / 100);
+
+    }
+
+    window.RuggedLab = {
+
+        version: "1.0",
+
+        calculateDrawdown,
+
+        calculateAverage,
+
+        calculateScenario
+
+    };
+
+    console.info(
+        "BTC HISTORICAL DATA ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC HISTORICAL DATA ENGINE v1.0 END -->
 </body>
 </html>
