@@ -2073,5 +2073,362 @@ return point.date ||
 </script>
 
 <!-- BTC SCENARIO MODEL ENGINE v1.0 END -->
+   <!-- RUGGED STRESS TEST ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const address =
+        "0:f28dd9cb16cba4d220b2d97f499bcc00b804ce0e8a10b99375a0b318726be2cb";
+
+    const api =
+        "https://tonapi.io/v2/blockchain/accounts/" +
+        address + "/methods/";
+
+    const status =
+        document.getElementById("rugStressStatus");
+
+    const drawdowns = [10, 25, 50, 75, 90];
+
+    let chart = null;
+    let loading = false;
+
+    function setText(id, value) {
+
+        document.getElementById(id).textContent = value;
+
+    }
+
+    function setStatus(text, color) {
+
+        status.textContent = text;
+        status.style.color = color;
+
+    }
+
+    async function getMethod(method) {
+
+        const response = await fetch(api + method, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(20000)
+        });
+
+        if (!response.ok) {
+
+            throw new Error("HTTP " + response.status);
+
+        }
+
+        const data = await response.json();
+
+        if (
+            data.success !== true ||
+            data.exit_code !== 0 ||
+            !Array.isArray(data.stack)
+        ) {
+
+            throw new Error("Invalid contract response");
+
+        }
+
+        return data.stack;
+
+    }
+
+    function readNumber(stack, index) {
+
+        const item = stack[index];
+
+        if (!item || item.type !== "num") {
+
+            throw new Error("Invalid stack value");
+
+        }
+
+        return BigInt(item.num);
+
+    }
+
+    function buildChart(price) {
+
+        if (typeof Chart === "undefined") {
+
+            throw new Error("Chart library unavailable");
+
+        }
+
+        const recovery = drawdowns.map(
+            d => d / (100 - d) * 100
+        );
+
+        if (chart) {
+
+            chart.destroy();
+
+        }
+
+        chart = new Chart(
+            document.getElementById("rugStressCanvas"),
+            {
+                type: "bar",
+
+                data: {
+
+                    labels: drawdowns.map(
+                        d => "−" + d + "%"
+                    ),
+
+                    datasets: [
+
+                        {
+                            label: "DRAWDOWN / ПАДЕНИЕ",
+                            data: drawdowns.map(d => -d),
+                            backgroundColor: "#cc2222",
+                            borderColor: "#ff3333",
+                            borderWidth: 1
+                        },
+
+                        {
+                            label: "RECOVERY / ВОССТАНОВЛЕНИЕ",
+                            data: recovery,
+                            backgroundColor: "#008844",
+                            borderColor: "#00ff66",
+                            borderWidth: 1
+                        }
+
+                    ]
+
+                },
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: false,
+
+                    animation: false,
+
+                    plugins: {
+
+                        legend: {
+
+                            labels: {
+                                color: "#ffffff"
+                            }
+
+                        },
+
+                        tooltip: {
+
+                            callbacks: {
+
+                                label: function(context) {
+
+                                    const index =
+                                        context.dataIndex;
+
+                                    const d =
+                                        drawdowns[index];
+
+                                    const scenario =
+                                        price * (1 - d / 100);
+
+                                    return [
+
+                                        context.dataset.label +
+                                        ": " +
+                                        context.parsed.y.toFixed(2) +
+                                        "%",
+
+                                        "Scenario / Сценарий: " +
+                                        scenario.toFixed(12) +
+                                        " TON",
+
+                                        "Recovery / Восстановление: +" +
+                                        recovery[index].toFixed(2) +
+                                        "%"
+
+                                    ];
+
+                                }
+
+                            }
+
+                        }
+
+                    },
+
+                    scales: {
+
+                        x: {
+
+                            ticks: {
+                                color: "#cccccc"
+                            },
+
+                            grid: {
+                                color: "#222222"
+                            }
+
+                        },
+
+                        y: {
+
+                            ticks: {
+
+                                color: "#cccccc",
+
+                                callback: value => value + "%"
+
+                            },
+
+                            grid: {
+                                color: "#333333"
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            }
+        );
+
+    }
+
+    async function update() {
+
+        if (loading) return;
+
+        loading = true;
+
+        try {
+
+            if (navigator.onLine === false) {
+
+                throw new Error("Offline");
+
+            }
+
+            setStatus(
+                "UPDATING / ОБНОВЛЕНИЕ",
+                "#00aaff"
+            );
+
+            const [bcl, coin] = await Promise.all([
+
+                getMethod("get_bcl_data"),
+
+                getMethod("coin_price")
+
+            ]);
+
+            const supply =
+                Number(readNumber(bcl, 1)) / 1e9;
+
+            const phase =
+                readNumber(bcl, 11);
+
+            const price =
+                Number(readNumber(coin, 0)) / 1e9;
+
+            if (
+                phase !== 0n ||
+                supply <= 0 ||
+                price <= 0
+            ) {
+
+                throw new Error(
+                    "Active bonding curve data unavailable"
+                );
+
+            }
+
+            const cap = supply * price;
+
+            const theoreticalFloor = 0.00000046875;
+
+            const maximumDecline = Math.max(
+                0,
+                (1 - theoreticalFloor / price) * 100
+            );
+
+            setText(
+                "rugStressPrice",
+                price.toFixed(9) + " TON"
+            );
+
+            setText(
+                "rugStressCap",
+                "≈ " + cap.toFixed(4) + " TON"
+            );
+
+            setText(
+                "rugStressCurve",
+                "≈ −" + maximumDecline.toFixed(2) + "%"
+            );
+
+            setText(
+                "rugStressDex",
+                "−10% … −90%"
+            );
+
+            buildChart(price);
+
+            setStatus(
+                "● SCENARIOS CALCULATED / СЦЕНАРИИ РАССЧИТАНЫ",
+                "#00ff66"
+            );
+
+        } catch (error) {
+
+            [
+                "rugStressPrice",
+                "rugStressCap",
+                "rugStressCurve",
+                "rugStressDex"
+
+            ].forEach(id => setText(id, "—"));
+
+            if (chart) {
+
+                chart.destroy();
+                chart = null;
+
+            }
+
+            setStatus(
+                "DATA UNAVAILABLE / ДАННЫЕ НЕДОСТУПНЫ",
+                "#ff3333"
+            );
+
+            console.error(
+                "RUGGED STRESS TEST:",
+                error
+            );
+
+        } finally {
+
+            loading = false;
+
+        }
+
+    }
+
+    update();
+
+    setInterval(update, 60000);
+
+    console.info(
+        "RUGGED STRESS TEST ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- RUGGED STRESS TEST ENGINE v1.0 END --> 
 </body>
 </html>
