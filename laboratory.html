@@ -686,7 +686,14 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
     <p id="rugStressStatus">
         WAITING FOR ENGINE / ОЖИДАНИЕ ДВИЖКА
     </p>
+<p class="note">
+    LAST UPDATE / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ<br>
+    <strong id="rugStressUpdated" style="color:#ffffff">—</strong>
+</p>
 
+<p class="note" style="color:#00ff66">
+    AUTO REFRESH / АВТООБНОВЛЕНИЕ: 60 SEC
+</p>
     <div class="lab-grid">
 
         <article class="lab-card">
@@ -2377,7 +2384,12 @@ return point.date ||
             );
 
             buildChart(price);
-
+setText(
+    "rugStressUpdated",
+    new Date().toISOString()
+        .replace("T", " ")
+        .slice(0, 19) + " UTC"
+);
             setStatus(
                 "● SCENARIOS CALCULATED / СЦЕНАРИИ РАССЧИТАНЫ",
                 "#00ff66"
