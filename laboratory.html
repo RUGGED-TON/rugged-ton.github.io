@@ -1080,6 +1080,134 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 </script>
 
 <!-- BTC CYCLE ANALYSIS ENGINE v1.0 END -->
+    <!-- BTC AVERAGE MODEL ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const DAY = 86400000;
+
+    function buildAverage(cycles, prices) {
+
+        const series = cycles.map(cycle => {
+
+            const peakTime = Date.parse(cycle.peakDate);
+
+            return new Map(
+
+                prices.filter(row =>
+
+                    row[0] >= cycle.peakDate &&
+                    row[0] <= cycle.dataThrough
+
+                ).map(row => [
+
+                    Math.round(
+                        (Date.parse(row[0]) - peakTime) / DAY
+                    ),
+
+                    row[1] / cycle.peakPrice * 100
+
+                ])
+
+            );
+
+        });
+
+        const points = [];
+
+        for (const day of series[0].keys()) {
+
+            if (series.every(map => map.has(day))) {
+
+                const values = series.map(
+                    map => map.get(day)
+                );
+
+                points.push({
+
+                    x: day,
+
+                    y: window.RuggedLab.calculateAverage(
+                        values
+                    ),
+
+                    samples: values.length
+
+                });
+
+            }
+
+        }
+
+        return points.sort((a, b) => a.x - b.x);
+
+    }
+
+    function getModels() {
+
+        if (!window.RuggedLabAnalysis.isReady()) {
+            return [];
+        }
+
+        const cycles = window.RuggedLabAnalysis
+            .getCycles()
+            .filter(cycle =>
+                cycle.completed &&
+                cycle.completeCoverage
+            )
+            .sort((a, b) =>
+                a.peakDate.localeCompare(b.peakDate)
+            );
+
+        if (cycles.length !== 3) {
+            return [];
+        }
+
+        const prices =
+            window.RuggedLabHistory.getPrices();
+
+        return [
+
+            {
+                id: "averageThree",
+                name: "AVERAGE — 3 CYCLES",
+                color: "#ffffff",
+                points: buildAverage(cycles, prices)
+            },
+
+            {
+                id: "averageTwo",
+                name: "AVERAGE — LAST 2 CYCLES",
+                color: "#bb66ff",
+                points: buildAverage(
+                    cycles.slice(-2),
+                    prices
+                )
+            }
+
+        ];
+
+    }
+
+    window.RuggedLabAverage = {
+
+        version: "1.0",
+
+        getModels
+
+    };
+
+    console.info(
+        "BTC AVERAGE MODEL ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC AVERAGE MODEL ENGINE v1.0 END -->
     <!-- BTC CYCLE CHART ENGINE v1.0 START -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
