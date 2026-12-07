@@ -143,5 +143,92 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 </script>
 
 <!-- BTC HISTORICAL DATA ENGINE v1.0 END -->
+    <!-- BTC HISTORICAL DATABASE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const cycles = [
+
+        {
+            id: 1,
+            name: "2013–2015",
+            color: "#ff3333",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 2,
+            name: "2017–2018",
+            color: "#ffaa00",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 3,
+            name: "2021–2022",
+            color: "#00aaff",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 4,
+            name: "2025–2026",
+            color: "#00ff66",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: false,
+            verified: false
+        }
+
+    ];
+
+    window.RuggedLabData = {
+
+        version: "1.0",
+
+        currency: "USD",
+
+        priceType: "Daily close",
+
+        source: null,
+
+        getCycles: function () {
+
+            return cycles.map(
+                cycle => ({ ...cycle })
+            );
+
+        }
+
+    };
+
+    console.info(
+        "BTC HISTORICAL DATABASE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC HISTORICAL DATABASE v1.0 END -->
 </body>
 </html>
