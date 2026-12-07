@@ -781,9 +781,21 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 
                 borderWidth: 2,
 
-                pointRadius: 0,
+pointRadius: function(context) {
 
-                pointHoverRadius: 5,
+    return context.raw &&
+        context.raw.date === cycle.bottomDate
+        ? 6 : 0;
+
+},
+
+pointBackgroundColor: cycle.color,
+
+pointBorderColor: "#ffffff",
+
+pointBorderWidth: 2,
+
+pointHoverRadius: 8,
 
                 tension: 0,
 
