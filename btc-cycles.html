@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RUGGED TON — BTC CYCLE ANALYSIS</title>
+    <style>
+        body {
+            background-color: #080808;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+        }
+        h1 {
+            color: #ff2020;
+            font-size: 60px;
+        }
+        h2 {
+            color: #ff2020;
+        }
+        p {
+            font-size: 20px;
+            line-height: 1.6;
+        }
+        a {
+            display: inline-block;
+            background: #cc0000;
+            color: white;
+            padding: 15px 25px;
+            margin: 10px;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+    </style>
+<style>
+* {box-sizing:border-box}
+body {padding:24px 12px}
+main {max-width:1000px;margin:20px auto}
+.lab-panel {background:#111;border:1px solid #660000;border-radius:12px;padding:24px;margin:18px 0}
+.lab-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.lab-card {background:#080808;border:1px solid #444;border-radius:10px;padding:18px}
+.lab-card h3 {color:#ff3333;font-size:16px;margin:0 0 12px}
+.lab-card p,.note {font-size:14px;color:#bbb;line-height:1.6}
+.badge {color:#ffcc00;font-size:12px;letter-spacing:1px}
+footer {color:#aaa;font-size:13px;margin:30px 0}
+@media(max-width:700px){.lab-grid{grid-template-columns:1fr}.lab-panel{padding:16px}h2{font-size:21px}}
+</style>
+</head>
+<body>
+<img src="logo.png" alt="RUGGED" style="width:280px;max-width:90%;border-radius:20px;">
+<h1 translate="no" class="notranslate" style="font-size:36px;margin:15px 0;">RUGGED</h1>
+<a href="laboratory.html">← LABORATORY / В ЛАБОРАТОРИЮ</a>
+<main>
+ <!-- BTC HISTORICAL CYCLE CHART v1.0 START -->
+
+<style>
+
+#btcCycleChartBox {
+    position: relative;
+    width: 100%;
+    height: 450px;
+    background: #080808;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+#btcCycleChartStatus {
+    color: #ffcc00;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+@media (max-width: 700px) {
+
+    #btcCycleChartBox {
+        height: 320px;
+        padding: 5px;
+    }
+
+}
+
+</style>
+
+<section class="lab-panel" id="btcCycleSection">
+
+    <h2>BTC HISTORICAL CYCLE CHART v1.0</h2>
+
+    <p class="note">
+        Comparison of four Bitcoin cycles.<br>
+        Сравнение четырёх циклов Bitcoin.
+    </p>
+
+    <p id="btcCycleChartStatus">
+        WAITING FOR CHART ENGINE /
+        ОЖИДАНИЕ ГРАФИЧЕСКОГО ДВИЖКА
+    </p>
+
+    <div id="btcCycleChartBox">
+
+        <canvas id="btcCycleCanvas"></canvas>
+
+    </div>
+
+    <p class="note" style="color:#ff3333">
+        ● 2013–2015
+    </p>
+
+    <p class="note" style="color:#ffaa00">
+        ● 2017–2018
+    </p>
+
+    <p class="note" style="color:#00aaff">
+        ● 2021–2022
+    </p>
+
+    <p class="note" style="color:#00ff66">
+        ● 2025–2026 — INCOMPLETE / НЕ ЗАВЕРШЁН
+    </p>
+
+    <p class="note">
+        Peak = 100% | Peak day = 0<br>
+        Максимум = 100% | День максимума = 0
+    </p>
+
+    <p class="note">
+        Source / Источник: Coin Metrics — PriceUSD
+    </p>
+
+    <p class="note" id="btcCycleDataThrough">
+        Data through / Данные до: —
+    </p>
+
+    <p class="note">
+        Historical comparison, not a price forecast.<br>
+        Историческое сравнение, а не прогноз цены.
+    </p>
+
+</section>
+
+<!-- BTC HISTORICAL CYCLE CHART v1.0 END -->
+<section class="lab-panel"><h2>RESEARCH PRINCIPLES / ПРИНЦИПЫ ИССЛЕДОВАНИЯ</h2><p class="note">Historical results do not predict future prices. Models are not guarantees of returns. Historical sources and calculation methods will be documented before results are published.<br>Исторические результаты не предсказывают будущие цены. Модели не гарантируют доходность. Источники и методы расчёта будут указаны до публикации результатов.</p></section>
+</main>
+<a href="laboratory.html">← LABORATORY / В ЛАБОРАТОРИЮ</a>
+<h3 style="color:#ff3333">TRUST NOBODY. VERIFY EVERYTHING.</h3>
+<footer>RUGGED TON — 2026</footer>
+    <!-- BTC HISTORICAL DATA ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    function calculateDrawdown(peak, bottom) {
+
+        if (
+            !Number.isFinite(peak) ||
+            !Number.isFinite(bottom) ||
+            peak <= 0 ||
+            bottom < 0 ||
+            bottom > peak
+        ) {
+            throw new Error("Invalid price data");
+        }
+
+        return ((peak - bottom) / peak) * 100;
+
+    }
+
+    function calculateAverage(values) {
+
+        if (
+            !Array.isArray(values) ||
+            values.length === 0 ||
+            !values.every(Number.isFinite)
+        ) {
+            throw new Error("Invalid historical data");
+        }
+
+        return values.reduce(
+            (sum, value) => sum + value, 0
+        ) / values.length;
+
+    }
+
+    function calculateScenario(peak, drawdown) {
+
+        if (
+            !Number.isFinite(peak) ||
+            !Number.isFinite(drawdown) ||
+            peak <= 0 ||
+            drawdown < 0 ||
+            drawdown > 100
+        ) {
+            throw new Error("Invalid scenario");
+        }
+
+        return peak * (1 - drawdown / 100);
+
+    }
+
+    window.RuggedLab = {
+
+        version: "1.0",
+
+        calculateDrawdown,
+
+        calculateAverage,
+
+        calculateScenario
+
+    };
+
+    console.info(
+        "BTC HISTORICAL DATA ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC HISTORICAL DATA ENGINE v1.0 END -->
+    <!-- BTC HISTORICAL DATABASE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const cycles = [
+
+        {
+            id: 1,
+            name: "2013–2015",
+            color: "#ff3333",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 2,
+            name: "2017–2018",
+            color: "#ffaa00",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 3,
+            name: "2021–2022",
+            color: "#00aaff",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: true,
+            verified: false
+        },
+
+        {
+            id: 4,
+            name: "2025–2026",
+            color: "#00ff66",
+            peakDate: null,
+            peakPrice: null,
+            bottomDate: null,
+            bottomPrice: null,
+            completed: false,
+            verified: false
+        }
+
+    ];
+
+    window.RuggedLabData = {
+
+        version: "1.0",
+
+        currency: "USD",
+
+        priceType: "Daily close",
+
+        source: null,
+
+        getCycles: function () {
+
+            return cycles.map(
+                cycle => ({ ...cycle })
+            );
+
+        }
+
+    };
+
+    console.info(
+        "BTC HISTORICAL DATABASE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC HISTORICAL DATABASE v1.0 END -->
+ <!-- BTC HISTORY LOADER v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    let history = null;
+
+    async function loadHistory() {
+
+        try {
+
+            const response = await fetch(
+                "./btc-history.json"
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    "HTTP " + response.status
+                );
+            }
+
+            const data = await response.json();
+
+            if (
+                data.source !== "Coin Metrics" ||
+                data.metric !== "PriceUSD" ||
+                data.currency !== "USD" ||
+                !Array.isArray(data.prices) ||
+                data.prices.length === 0 ||
+                data.prices.length !== data.count
+            ) {
+                throw new Error("Invalid BTC database");
+            }
+
+            const valid = data.prices.every(
+                (row, index, rows) =>
+                    Array.isArray(row) &&
+                    row.length === 2 &&
+                    typeof row[0] === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(row[0]) &&
+                    Number.isFinite(row[1]) &&
+                    row[1] > 0 &&
+                    (
+                        index === 0 ||
+                        row[0] > rows[index - 1][0]
+                    )
+            );
+
+            if (!valid) {
+                throw new Error("Invalid BTC prices");
+            }
+
+            history = data;
+
+            console.info(
+                "BTC HISTORY LOADER v1.0 READY"
+            );
+
+            console.info(
+                "BTC RECORDS LOADED:",
+                history.prices.length
+            );
+
+        } catch (error) {
+
+            history = null;
+
+            console.error(
+                "BTC HISTORY LOAD ERROR:",
+                error
+            );
+
+        }
+
+    }
+
+    window.RuggedLabHistory = {
+
+        version: "1.0",
+
+        isReady: function () {
+            return history !== null;
+        },
+
+        getInfo: function () {
+
+            if (!history) return null;
+
+            return {
+                source: history.source,
+                metric: history.metric,
+                currency: history.currency,
+                count: history.prices.length,
+                firstDate: history.prices[0][0],
+                lastDate: history.prices[
+                    history.prices.length - 1
+                ][0]
+            };
+
+        },
+
+        getPrices: function () {
+
+            if (!history) return [];
+
+            return history.prices.map(
+                row => [...row]
+            );
+
+        }
+
+    };
+
+    loadHistory();
+
+})();
+</script>
+
+<!-- BTC HISTORY LOADER v1.0 END --> 
+    <!-- BTC CYCLE ANALYSIS ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const DAY = 86400000;
+
+    const periods = [
+
+        {
+            id: 1,
+            start: "2013-01-01",
+            end: "2015-12-31"
+        },
+
+        {
+            id: 2,
+            start: "2017-01-01",
+            end: "2018-12-31"
+        },
+
+        {
+            id: 3,
+            start: "2021-01-01",
+            end: "2022-12-31"
+        },
+
+        {
+            id: 4,
+            start: "2025-01-01",
+            end: "2026-12-31"
+        }
+
+    ];
+
+    let results = [];
+
+    function calculateCycles() {
+
+        if (!window.RuggedLabHistory.isReady()) {
+            throw new Error("BTC history not ready");
+        }
+
+        const prices =
+            window.RuggedLabHistory.getPrices();
+
+        const info =
+            window.RuggedLabHistory.getInfo();
+
+        const definitions =
+            window.RuggedLabData.getCycles();
+
+        const calculated = periods.map(period => {
+
+            const definition = definitions.find(
+                cycle => cycle.id === period.id
+            );
+
+            const rows = prices.filter(
+                row =>
+                    row[0] >= period.start &&
+                    row[0] <= period.end
+            );
+
+            if (rows.length < 2) {
+                throw new Error(
+                    "Insufficient cycle data"
+                );
+            }
+
+            const peak = rows.reduce(
+                (max, row) =>
+                    row[1] > max[1] ? row : max
+            );
+
+            const afterPeak = rows.filter(
+                row => row[0] >= peak[0]
+            );
+
+            const bottom = afterPeak.reduce(
+                (min, row) =>
+                    row[1] < min[1] ? row : min
+            );
+
+            const drawdown =
+                window.RuggedLab.calculateDrawdown(
+                    peak[1],
+                    bottom[1]
+                );
+
+            const duration = Math.round(
+                (
+                    Date.parse(bottom[0]) -
+                    Date.parse(peak[0])
+                ) / DAY
+            );
+
+            const completeCoverage =
+                rows[0][0] === period.start &&
+                rows[rows.length - 1][0] === period.end &&
+                rows.length === Math.round(
+                    (
+                        Date.parse(period.end) -
+                        Date.parse(period.start)
+                    ) / DAY
+                ) + 1;
+
+            return {
+
+                id: period.id,
+
+                name: definition.name,
+
+                color: definition.color,
+
+                peakDate: peak[0],
+
+                peakPrice: peak[1],
+
+                bottomDate: bottom[0],
+
+                bottomPrice: bottom[1],
+
+                drawdown,
+
+                duration,
+
+                completed: definition.completed,
+
+                completeCoverage,
+
+                source: info.source,
+
+                dataThrough: rows[
+                    rows.length - 1
+                ][0],
+
+                records: rows.length
+
+            };
+
+        });
+
+        results = calculated;
+
+        console.info(
+            "BTC CYCLE ANALYSIS ENGINE v1.0 READY"
+        );
+
+        return results.map(
+            cycle => ({ ...cycle })
+        );
+
+    }
+
+    function getAverages() {
+
+        const completed = results.filter(
+            cycle =>
+                cycle.completed &&
+                cycle.completeCoverage
+        );
+
+        if (completed.length !== 3) {
+            return null;
+        }
+
+        const lastTwo = completed.slice(-2);
+
+        return {
+
+            completedCycles: completed.length,
+
+            averageDrawdown:
+                window.RuggedLab.calculateAverage(
+                    completed.map(
+                        cycle => cycle.drawdown
+                    )
+                ),
+
+            lastTwoAverage:
+                window.RuggedLab.calculateAverage(
+                    lastTwo.map(
+                        cycle => cycle.drawdown
+                    )
+                ),
+
+            averageDuration:
+                window.RuggedLab.calculateAverage(
+                    completed.map(
+                        cycle => cycle.duration
+                    )
+                )
+
+        };
+
+    }
+
+    window.RuggedLabAnalysis = {
+
+        version: "1.0",
+
+        isReady: function () {
+            return results.length === 4;
+        },
+
+        getCycles: function () {
+
+            return results.map(
+                cycle => ({ ...cycle })
+            );
+
+        },
+
+        getAverages,
+
+        calculateCycles
+
+    };
+
+    let attempts = 0;
+
+    function initialize() {
+
+        if (window.RuggedLabHistory.isReady()) {
+
+            try {
+
+                calculateCycles();
+
+            } catch (error) {
+
+                console.error(
+                    "BTC CYCLE ANALYSIS ERROR:",
+                    error
+                );
+
+            }
+
+            return;
+
+        }
+
+        attempts++;
+
+        if (attempts >= 120) {
+
+            console.error(
+                "BTC HISTORY WAIT TIMEOUT"
+            );
+
+            return;
+
+        }
+
+        setTimeout(initialize, 500);
+
+    }
+
+    initialize();
+
+})();
+</script>
+
+<!-- BTC CYCLE ANALYSIS ENGINE v1.0 END -->
+    <!-- BTC AVERAGE MODEL ENGINE v1.0 START -->
+
+<script>
+(function () {
+
+    "use strict";
+
+    const DAY = 86400000;
+
+    function buildAverage(cycles, prices) {
+
+        const series = cycles.map(cycle => {
+
+            const peakTime = Date.parse(cycle.peakDate);
+
+            return new Map(
+
+                prices.filter(row =>
+
+                    row[0] >= cycle.peakDate &&
+                    row[0] <= cycle.dataThrough
+
+                ).map(row => [
+
+                    Math.round(
+                        (Date.parse(row[0]) - peakTime) / DAY
+                    ),
+
+                    row[1] / cycle.peakPrice * 100
+
+                ])
+
+            );
+
+        });
+
+        const points = [];
+
+        for (const day of series[0].keys()) {
+
+            if (series.every(map => map.has(day))) {
+
+                const values = series.map(
+                    map => map.get(day)
+                );
+
+                points.push({
+
+                    x: day,
+
+                    y: window.RuggedLab.calculateAverage(
+                        values
+                    ),
+
+                    samples: values.length
+
+                });
+
+            }
+
+        }
+
+        return points.sort((a, b) => a.x - b.x);
+
+    }
+
+    function getModels() {
+
+        if (!window.RuggedLabAnalysis.isReady()) {
+            return [];
+        }
+
+        const cycles = window.RuggedLabAnalysis
+            .getCycles()
+            .filter(cycle =>
+                cycle.completed &&
+                cycle.completeCoverage
+            )
+            .sort((a, b) =>
+                a.peakDate.localeCompare(b.peakDate)
+            );
+
+        if (cycles.length !== 3) {
+            return [];
+        }
+
+        const prices =
+            window.RuggedLabHistory.getPrices();
+
+        return [
+
+            {
+                id: "averageThree",
+                name: "AVERAGE — 3 CYCLES",
+                color: "#ffffff",
+                points: buildAverage(cycles, prices)
+            },
+
+            {
+                id: "averageTwo",
+                name: "AVERAGE — LAST 2 CYCLES",
+                color: "#bb66ff",
+                points: buildAverage(
+                    cycles.slice(-2),
+                    prices
+                )
+            }
+
+        ];
+
+    }
+
+    window.RuggedLabAverage = {
+
+        version: "1.0",
+
+        getModels
+
+    };
+
+    console.info(
+        "BTC AVERAGE MODEL ENGINE v1.0 READY"
+    );
+
+})();
+</script>
+
+<!-- BTC AVERAGE MODEL ENGINE v1.0 END -->
+    <!-- BTC CYCLE CHART ENGINE v1.0 START -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<script>
+(function () {
+
+    "use strict";
+
+    const DAY = 86400000;
+
+    const canvas =
+        document.getElementById("btcCycleCanvas");
+
+    const status =
+        document.getElementById("btcCycleChartStatus");
+
+    const dataThrough =
+        document.getElementById("btcCycleDataThrough");
+
+    let chart = null;
+
+    let attempts = 0;
+
+    function buildChart() {
+
+        const cycles =
+            window.RuggedLabAnalysis.getCycles();
+
+        const prices =
+            window.RuggedLabHistory.getPrices();
+
+        const info =
+            window.RuggedLabHistory.getInfo();
+
+        const datasets = cycles.map(cycle => {
+
+            const peakTime =
+                Date.parse(cycle.peakDate);
+
+            const startDate =
+                cycle.name.slice(0, 4) + "-01-01";
+
+            const points = prices.filter(row =>
+
+                row[0] >= startDate &&
+                row[0] <= cycle.dataThrough
+
+            ).map(row => ({
+
+                x: Math.round(
+                    (Date.parse(row[0]) - peakTime) / DAY
+                ),
+
+                y: row[1] / cycle.peakPrice * 100,
+
+                date: row[0],
+
+                price: row[1]
+
+            }));
+
+            return {
+
+                label: cycle.name +
+                    (cycle.completed ? "" : " *"),
+
+                data: points,
+
+                borderColor: cycle.color,
+
+                backgroundColor: cycle.color,
+
+                borderWidth: 2,
+
+pointRadius: function(context) {
+
+    return context.raw &&
+        context.raw.date === cycle.bottomDate
+        ? 6 : 0;
+
+},
+
+pointBackgroundColor: cycle.color,
+
+pointBorderColor: "#ffffff",
+
+pointBorderWidth: 2,
+
+pointHoverRadius: 8,
+
+                tension: 0,
+
+                fill: false
+
+            };
+
+        });
+               const averageModels =
+            window.RuggedLabAverage.getModels();
+
+        averageModels.forEach(model => {
+
+            datasets.push({
+
+                label: model.name,
+
+                data: model.points,
+
+                borderColor: model.color,
+
+                backgroundColor: model.color,
+
+                borderWidth: 3,
+
+                borderDash: [8, 5],
+
+                pointRadius: 0,
+
+                pointHoverRadius: 6,
+
+                tension: 0,
+
+                fill: false
+
+            });
+
+        });
+               // BTC SCENARIO VISUALIZATION v1.0 START
+
+        const scenarioAverages =
+            window.RuggedLabAnalysis.getAverages();
+
+        const currentCycle = cycles.find(
+            cycle => cycle.id === 4
+        );
+
+        if (scenarioAverages && currentCycle) {
+
+            const scenarioModels = [
+
+                {
+                    name: "SCENARIO A — 3 CYCLES",
+                    color: "#ffffff",
+                    drawdown: scenarioAverages.averageDrawdown
+                },
+
+                {
+                    name: "SCENARIO B — LAST 2 CYCLES",
+                    color: "#3388ff",
+                    drawdown: scenarioAverages.lastTwoAverage
+                }
+
+            ];
+
+            scenarioModels.forEach(model => {
+
+                const price =
+                    window.RuggedLab.calculateScenario(
+                        currentCycle.peakPrice,
+                        model.drawdown
+                    );
+
+                const level = 100 - model.drawdown;
+
+                datasets.push({
+
+                    label: model.name,
+
+                    data: Array.from(
+                        { length: 381 },
+                        (_, day) => ({
+                            x: day,
+                            y: level,
+                            price: price,
+                            scenario: true
+                        })
+                    ),
+
+                    borderColor: model.color,
+
+                    backgroundColor: model.color,
+
+                    borderWidth: 2,
+
+                    borderDash: [12, 6],
+
+                    pointRadius: 0,
+
+                    pointHoverRadius: 5,
+
+                    tension: 0,
+
+                    fill: false
+
+                });
+
+            });
+
+        }
+
+        // BTC SCENARIO VISUALIZATION v1.0 END 
+        if (chart) {
+            chart.destroy();
+        }
+
+        chart = new Chart(canvas, {
+
+            type: "line",
+
+            data: {
+                datasets
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: false,
+
+                parsing: false,
+
+                interaction: {
+
+                    mode: "nearest",
+
+                    intersect: false
+
+                },
+
+                plugins: {
+
+                   legend: {
+
+    position: "top",
+
+    onClick: function(event, legendItem, legend) {
+
+        const chart = legend.chart;
+
+        const index = legendItem.datasetIndex;
+
+        chart.setDatasetVisibility(
+            index,
+            !chart.isDatasetVisible(index)
+        );
+
+        chart.update();
+
+    },
+
+    labels: {
+
+        color: "#ffffff",
+
+        usePointStyle: true
+
+    }
+
+},
+                    tooltip: {
+
+                        callbacks: {
+
+                                                      title: function(items) {
+
+                                const point = items[0].raw;
+
+                               if (point.scenario) {
+    return "HYPOTHETICAL SCENARIO / УСЛОВНЫЙ СЦЕНАРИЙ";
+}
+
+return point.date ||
+    "HISTORICAL AVERAGE / ИСТОРИЧЕСКОЕ СРЕДНЕЕ";
+
+                            },
+
+                            label: function(context) {
+
+                                const point = context.raw;
+
+                                const lines = [
+                                    context.dataset.label
+                                ];
+
+                                if (Number.isFinite(point.price)) {
+
+                                    lines.push(
+                                        "BTC: $" +
+                                        point.price.toLocaleString("en-US", {
+                                            maximumFractionDigits: 2
+                                        })
+                                    );
+
+                                }
+
+                                lines.push(
+                                    "Peak / Максимум: " +
+                                    point.y.toFixed(2) + "%"
+                                );
+
+                                if (!point.scenario) {
+    lines.push(
+        "Day / День: " + point.x
+    );
+}
+
+                                if (Number.isFinite(point.samples)) {
+
+                                    lines.push(
+                                        "Cycles / Циклы: " +
+                                        point.samples
+                                    );
+
+                                }
+
+                                return lines;
+
+                            }
+
+                        }
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        type: "linear",
+
+                        title: {
+
+                            display: true,
+
+                            text: "Days from peak / Дни от максимума",
+
+                            color: "#cccccc"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa"
+
+                        },
+
+                        grid: {
+
+                            color: "#222222"
+
+                        }
+
+                    },
+
+                    y: {
+
+                        min: 0,
+
+                        suggestedMax: 105,
+
+                        title: {
+
+                            display: true,
+
+                            text: "Peak price / Цена от максимума (%)",
+
+                            color: "#cccccc"
+
+                        },
+
+                        ticks: {
+
+                            color: "#aaaaaa",
+
+                            callback: value => value + "%"
+
+                        },
+
+                        grid: {
+
+                            color: "#222222"
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+        status.textContent =
+            "● HISTORICAL DATA LOADED / ИСТОРИЧЕСКИЕ ДАННЫЕ ЗАГРУЖЕНЫ";
+
+        status.style.color = "#00ff66";
+
+        dataThrough.textContent =
+            "Data through / Данные до: " +
+            info.lastDate;
+
+        console.info(
+            "BTC CYCLE CHART ENGINE v1.0 READY"
+        );
+
+    }
+
+    function initialize() {
+
+        if (typeof Chart === "undefined") {
+
+            status.textContent =
+                "CHART LIBRARY ERROR / ОШИБКА БИБЛИОТЕКИ";
+
+            status.style.color = "#ff3333";
+
+            return;
+
+        }
+
+        if (window.RuggedLabAnalysis.isReady()) {
+
+            try {
+
+                buildChart();
+
+            } catch (error) {
+
+                status.textContent =
+                    "CHART ERROR / ОШИБКА ГРАФИКА";
+
+                status.style.color = "#ff3333";
+
+                console.error(error);
+
+            }
+
+            return;
+
+        }
+
+        attempts++;
+
+        if (attempts >= 120) {
+
+            status.textContent =
+                "DATA TIMEOUT / ДАННЫЕ НЕДОСТУПНЫ";
+
+            status.style.color = "#ff3333";
+
+            return;
+
+        }
+
+        setTimeout(initialize, 500);
+
+    }
+
+    initialize();
+
+})();
+</script>
+
+<!-- BTC CYCLE CHART ENGINE v1.0 END -->
+</body>
+</html>
