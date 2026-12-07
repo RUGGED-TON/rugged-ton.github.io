@@ -150,7 +150,381 @@ footer {color:#aaa;font-size:13px;margin:30px 0}
 
 </section>
 
-<!-- BTC HISTORICAL CYCLE CHART v1.0 END -->   
+<!-- BTC HISTORICAL CYCLE CHART v1.0 END -->
+    <!-- BTC DRAWDOWN ANALYSIS v1.0 START -->
+
+<style>
+
+#btcDrawdownTableBox {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #444;
+    border-radius: 10px;
+}
+
+#btcDrawdownTable {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    background: #080808;
+    font-size: 13px;
+}
+
+#btcDrawdownTable th,
+#btcDrawdownTable td {
+    padding: 15px 10px;
+    border-bottom: 1px solid #333;
+    text-align: center;
+}
+
+#btcDrawdownTable th {
+    background: #191919;
+    color: #cccccc;
+}
+
+#btcDrawdownTable tbody tr:hover {
+    background: #181818;
+}
+
+#btcDrawdownStatus {
+    color: #ffcc00;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.btcAverageGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.btcAverageCard {
+    background: #080808;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 20px 10px;
+}
+
+.btcAverageCard h3 {
+    color: #cccccc;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.btcAverageValue {
+    color: #ff3333;
+    font-size: 28px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+@media (max-width: 700px) {
+
+    .btcAverageGrid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+</style>
+
+<section class="lab-panel" id="btcDrawdownSection">
+
+    <h2>BTC DRAWDOWN ANALYSIS v1.0</h2>
+
+    <p class="note">
+        Historical peak-to-trough analysis.<br>
+        Анализ исторических падений от максимума до минимума.
+    </p>
+
+    <p id="btcDrawdownStatus">
+        WAITING FOR DATA / ОЖИДАНИЕ ДАННЫХ
+    </p>
+
+    <div id="btcDrawdownTableBox">
+
+        <table id="btcDrawdownTable">
+
+            <thead>
+
+                <tr>
+
+                    <th>Cycle<br>Цикл</th>
+
+                    <th>Peak date<br>Дата максимума</th>
+
+                    <th>Peak price<br>Максимум</th>
+
+                    <th>Bottom date<br>Дата минимума</th>
+
+                    <th>Bottom price<br>Минимум</th>
+
+                    <th>Drawdown<br>Падение</th>
+
+                    <th>Days<br>Дни</th>
+
+                    <th>Status<br>Статус</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody id="btcDrawdownRows"></tbody>
+
+        </table>
+
+    </div>
+
+    <div class="btcAverageGrid">
+
+        <article class="btcAverageCard">
+
+            <h3>
+                AVERAGE DRAWDOWN — 3 CYCLES<br>
+                СРЕДНЕЕ ПАДЕНИЕ — 3 ЦИКЛА
+            </h3>
+
+            <div class="btcAverageValue"
+                 id="btcAverageThree">—</div>
+
+        </article>
+
+        <article class="btcAverageCard">
+
+            <h3>
+                AVERAGE DRAWDOWN — LAST 2 CYCLES<br>
+                СРЕДНЕЕ ПАДЕНИЕ — 2 ПОСЛЕДНИХ ЦИКЛА
+            </h3>
+
+            <div class="btcAverageValue"
+                 id="btcAverageTwo">—</div>
+
+        </article>
+
+        <article class="btcAverageCard">
+
+            <h3>
+                AVERAGE DURATION — 3 CYCLES<br>
+                СРЕДНЯЯ ПРОДОЛЖИТЕЛЬНОСТЬ — 3 ЦИКЛА
+            </h3>
+
+            <div class="btcAverageValue"
+                 id="btcAverageDays">—</div>
+
+        </article>
+
+    </div>
+
+    <p class="note" id="btcDrawdownDataThrough">
+        Data through / Данные до: —
+    </p>
+
+    <p class="note">
+        Source / Источник: Coin Metrics — PriceUSD
+    </p>
+
+    <p class="note">
+        Drawdown = (Peak − Bottom) / Peak × 100%
+    </p>
+
+    <p class="note">
+        Incomplete cycles are excluded from historical averages.<br>
+        Незавершённые циклы исключены из исторических средних.
+    </p>
+
+    <p class="note">
+        Historical averages are not price forecasts.<br>
+        Исторические средние не являются прогнозом цены.
+    </p>
+
+</section>
+
+<script>
+(function () {
+
+    "use strict";
+
+    let attempts = 0;
+
+    const status =
+        document.getElementById("btcDrawdownStatus");
+
+    function formatPrice(value) {
+
+        return "$" + value.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    }
+
+    function render() {
+
+        const cycles =
+            window.RuggedLabAnalysis.getCycles();
+
+        const averages =
+            window.RuggedLabAnalysis.getAverages();
+
+        const info =
+            window.RuggedLabHistory.getInfo();
+
+        const tbody =
+            document.getElementById("btcDrawdownRows");
+
+        tbody.replaceChildren();
+
+        cycles.forEach(cycle => {
+
+            const row = document.createElement("tr");
+
+            const complete =
+                cycle.completed && cycle.completeCoverage;
+
+            const values = [
+
+                cycle.name,
+
+                cycle.peakDate,
+
+                formatPrice(cycle.peakPrice),
+
+                cycle.bottomDate,
+
+                formatPrice(cycle.bottomPrice),
+
+                "-" + cycle.drawdown.toFixed(4) + "%",
+
+                cycle.duration,
+
+                complete
+                    ? "COMPLETED / ЗАВЕРШЁН"
+                    : "INCOMPLETE / НЕ ЗАВЕРШЁН"
+
+            ];
+
+            values.forEach((value, index) => {
+
+                const cell =
+                    document.createElement("td");
+
+                cell.textContent = value;
+
+                if (index === 0) {
+
+                    cell.style.color = cycle.color;
+                    cell.style.fontWeight = "bold";
+
+                }
+
+                if (index === 5) {
+
+                    cell.style.color = "#ff3333";
+                    cell.style.fontWeight = "bold";
+
+                }
+
+                if (index === 7) {
+
+                    cell.style.color = complete
+                        ? "#00ff66"
+                        : "#ffcc00";
+
+                }
+
+                row.appendChild(cell);
+
+            });
+
+            tbody.appendChild(row);
+
+        });
+
+        if (averages) {
+
+            document.getElementById(
+                "btcAverageThree"
+            ).textContent =
+                averages.averageDrawdown.toFixed(4) + "%";
+
+            document.getElementById(
+                "btcAverageTwo"
+            ).textContent =
+                averages.lastTwoAverage.toFixed(4) + "%";
+
+            document.getElementById(
+                "btcAverageDays"
+            ).textContent =
+                averages.averageDuration.toFixed(2) + " d";
+
+        }
+
+        document.getElementById(
+            "btcDrawdownDataThrough"
+        ).textContent =
+            "Data through / Данные до: " + info.lastDate;
+
+        status.textContent =
+            "● ANALYSIS COMPLETE / АНАЛИЗ ВЫПОЛНЕН";
+
+        status.style.color = "#00ff66";
+
+        console.info(
+            "BTC DRAWDOWN ANALYSIS v1.0 READY"
+        );
+
+    }
+
+    function initialize() {
+
+        if (
+            window.RuggedLabAnalysis &&
+            window.RuggedLabAnalysis.isReady()
+        ) {
+
+            try {
+
+                render();
+
+            } catch (error) {
+
+                status.textContent =
+                    "ANALYSIS ERROR / ОШИБКА АНАЛИЗА";
+
+                status.style.color = "#ff3333";
+
+                console.error(error);
+
+            }
+
+            return;
+
+        }
+
+        attempts++;
+
+        if (attempts >= 120) {
+
+            status.textContent =
+                "DATA TIMEOUT / ДАННЫЕ НЕДОСТУПНЫ";
+
+            status.style.color = "#ff3333";
+
+            return;
+
+        }
+
+        setTimeout(initialize, 500);
+
+    }
+
+    initialize();
+
+})();
+</script>
+
+<!-- BTC DRAWDOWN ANALYSIS v1.0 END -->
 <section class="lab-panel"><h2>RESEARCH PRINCIPLES / ПРИНЦИПЫ ИССЛЕДОВАНИЯ</h2><p class="note">Historical results do not predict future prices. Models are not guarantees of returns. Historical sources and calculation methods will be documented before results are published.<br>Исторические результаты не предсказывают будущие цены. Модели не гарантируют доходность. Источники и методы расчёта будут указаны до публикации результатов.</p></section>
 </main>
 <a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
