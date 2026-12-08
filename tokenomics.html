@@ -491,6 +491,35 @@ if (fresh.length === 2) {
 <!-- RUGGED SYSTEM STATUS ENGINE v1.0 END -->
     <style>
 .tokenBox{max-width:800px;margin:20px auto;padding:24px;background:#111;border:1px solid #ff3333;border-radius:12px;box-sizing:border-box;overflow-wrap:anywhere}.tokenGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tokenCard{padding:16px;border:1px solid #444;border-radius:10px;background:#080808}.tokenCard strong{display:block;color:#ff3333;margin-top:12px;font-size:22px}.tokenBox p{font-size:15px}.tokenBox button{background:#171717;color:white;border:1px solid #ff3333;border-radius:8px;padding:12px;cursor:pointer}.tokenBox button:disabled{opacity:.5}.tokenChart{width:230px;max-width:100%;margin:auto;display:block}.tokenChart circle[tabindex]{cursor:pointer}.tokenChart circle[tabindex]:focus{outline:none;stroke-width:36}.tokenChart circle[tabindex]:hover{stroke-width:36}@media(max-width:600px){body{padding:20px 10px}.tokenBox{padding:14px}.tokenGrid{grid-template-columns:1fr}}
+  /* RUGGED BUTTON STYLE v1.0 */
+
+a,
+.tokenBox button {
+    transition: all 0.2s ease;
+}
+
+.tokenBox button {
+    background: #cc0000;
+}
+
+a:hover,
+.tokenBox button:not(:disabled):hover {
+    background: #003319 !important;
+    color: #00ff66 !important;
+    border-color: #00ff66 !important;
+    box-shadow: 0 0 12px rgba(0,255,102,0.35);
+}
+
+.tokenBox button:disabled {
+    background: #333 !important;
+    color: #888 !important;
+    border-color: #444 !important;
+    cursor: not-allowed !important;
+    box-shadow: none;
+    opacity: 0.6;
+}
+
+/* RUGGED BUTTON STYLE END */      
 </style>
 <a href="index.html">← DASHBOARD / НА ГЛАВНУЮ</a>
 <main class="tokenBox"><h2>TOKENOMICS / ТОКЕНОМИКА</h2>
