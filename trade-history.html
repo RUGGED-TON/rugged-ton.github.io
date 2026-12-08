@@ -390,7 +390,209 @@ footer {
     const refresh = document.getElementById("tradeRefresh");
 
     let loading = false;
+    /* BOC DECODER START */
 
+    function decodeTradeLog(hex) {
+
+        if (
+            typeof hex !== "string" ||
+            hex.length % 2 !== 0 ||
+            !/^[0-9a-f]+$/i.test(hex)
+        ) {
+            throw new Error("Invalid BOC hex");
+        }
+
+        const bytes = Uint8Array.from(
+            hex.match(/.{2}/g),
+            value => parseInt(value, 16)
+        );
+
+        let offset = 0;
+
+        function readBytes(count) {
+
+            if (offset + count > bytes.length) {
+                throw new Error("Unexpected BOC end");
+            }
+
+            let value = 0;
+
+            for (let i = 0; i < count; i++) {
+                value = value * 256 + bytes[offset++];
+            }
+
+            if (!Number.isSafeInteger(value)) {
+                throw new Error("Invalid BOC integer");
+            }
+
+            return value;
+        }
+
+        if (readBytes(4) !== 0xb5ee9c72) {
+            throw new Error("Unsupported BOC format");
+        }
+
+        const flags = readBytes(1);
+        const sizeBytes = flags & 7;
+        const offsetBytes = readBytes(1);
+
+        const hasIndex = Boolean(flags & 128);
+        const hasCRC = Boolean(flags & 64);
+
+        if (!sizeBytes || !offsetBytes || (flags & 32)) {
+            throw new Error("Unsupported BOC header");
+        }
+
+        const cellsCount = readBytes(sizeBytes);
+        const rootsCount = readBytes(sizeBytes);
+        const absentCount = readBytes(sizeBytes);
+        const totalSize = readBytes(offsetBytes);
+
+        if (rootsCount !== 1 || absentCount !== 0) {
+            throw new Error("Unsupported BOC roots");
+        }
+
+        const rootIndex = readBytes(sizeBytes);
+
+        if (hasIndex) {
+            offset += cellsCount * offsetBytes;
+        }
+
+        const cellsEnd = offset + totalSize;
+
+        if (
+            cellsEnd + (hasCRC ? 4 : 0) !== bytes.length
+        ) {
+            throw new Error("Invalid BOC size");
+        }
+
+        const cells = [];
+
+        for (let i = 0; i < cellsCount; i++) {
+
+            const d1 = readBytes(1);
+            const d2 = readBytes(1);
+
+            if (d1 & 248) {
+                throw new Error("Unsupported cell type");
+            }
+
+            const refsCount = d1 & 7;
+            const dataSize = Math.ceil(d2 / 2);
+
+            const data = bytes.slice(
+                offset,
+                offset + dataSize
+            );
+
+            offset += dataSize;
+
+            let bitLength = dataSize * 8;
+
+            if (d2 & 1) {
+
+                if (!dataSize || !data[dataSize - 1]) {
+                    throw new Error("Invalid cell padding");
+                }
+
+                let last = data[dataSize - 1];
+
+                while ((last & 1) === 0) {
+                    bitLength--;
+                    last >>= 1;
+                }
+
+                bitLength--;
+            }
+
+            cells.push({
+                data,
+                bitLength
+            });
+
+            offset += refsCount * sizeBytes;
+        }
+
+        if (offset !== cellsEnd) {
+            throw new Error("Invalid cell boundaries");
+        }
+
+        const root = cells[rootIndex];
+
+        if (!root) {
+            throw new Error("Missing root cell");
+        }
+
+        let bitOffset = 0;
+
+        function readBits(count) {
+
+            if (bitOffset + count > root.bitLength) {
+                throw new Error("Unexpected cell end");
+            }
+
+            let result = 0n;
+
+            for (let i = 0; i < count; i++) {
+
+                const byte =
+                    root.data[Math.floor(bitOffset / 8)];
+
+                const bit =
+                    (byte >> (7 - bitOffset % 8)) & 1;
+
+                result = (result << 1n) | BigInt(bit);
+
+                bitOffset++;
+            }
+
+            return result;
+        }
+
+        function readCoins() {
+
+            const length = Number(readBits(4));
+
+            return readBits(length * 8);
+        }
+
+        const opcode = Number(readBits(32));
+
+        let type;
+
+        if (opcode === 0xceac8af4) {
+            type = "BUY";
+        } else if (opcode === 0xef2e2def) {
+            type = "SELL";
+        } else {
+            return null;
+        }
+
+        const addressType = Number(readBits(2));
+
+        if (addressType !== 2) {
+            throw new Error("Unsupported address type");
+        }
+
+        const anycast = readBits(1);
+
+        if (anycast !== 0n) {
+            throw new Error("Unsupported anycast");
+        }
+
+        readBits(8);
+        readBits(256);
+
+        return {
+            type,
+            tonAmount: readCoins(),
+            jettonAmount: readCoins(),
+            totalSupply: readCoins(),
+            reserve: readCoins()
+        };
+    }
+
+    /* BOC DECODER END */
     async function loadTransactions() {
 
         if (loading) return;
