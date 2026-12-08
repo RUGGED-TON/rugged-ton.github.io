@@ -188,7 +188,37 @@ footer {
     border-radius: 8px;
     border: none;
     font-weight: normal;
-}    
+}  
+   /* RUGGED REFRESH BUTTON START */
+
+#tradeRefresh {
+    display: inline-block;
+    background: #cc0000;
+    color: #fff;
+    padding: 15px 25px;
+    margin: 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: normal;
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+#tradeRefresh:not(:disabled):hover {
+    background: #003319;
+    border-color: #00ff66;
+    color: #00ff66;
+    box-shadow: 0 0 10px #00ff6644;
+}
+
+#tradeRefresh:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* RUGGED REFRESH BUTTON END */ 
 </style>
 </head>
 
