@@ -807,6 +807,134 @@ footer {
                 .textContent = formatTON(totalNetworkFeesNano);
 
             /* TRADE STATISTICS END */
+                        /* TRADE HISTORY TABLE START */
+
+            const historyBody =
+                document.getElementById("tradeHistoryBody");
+
+            const fragment =
+                document.createDocumentFragment();
+
+            function formatRugged(value) {
+
+                const whole = value / 1000000000n;
+
+                const fraction = (value % 1000000000n)
+                    .toString()
+                    .padStart(9, "0")
+                    .replace(/0+$/, "");
+
+                return whole.toLocaleString("en-US") +
+                    (fraction ? "." + fraction : "");
+            }
+
+            function formatPrice(ton, rugged) {
+
+                if (rugged === 0n) return "—";
+
+                const scale = 1000000000000n;
+
+                const price =
+                    (ton * scale + rugged / 2n) / rugged;
+
+                return (price / scale).toString() +
+                    "." +
+                    (price % scale)
+                        .toString()
+                        .padStart(12, "0");
+            }
+
+            const sortedTrades = [...decodedTrades].sort(
+                (a, b) => b.date.localeCompare(a.date)
+            );
+
+            for (const trade of sortedTrades) {
+
+                const row = document.createElement("tr");
+
+                const ton = BigInt(trade.tonNano);
+                const rugged = BigInt(trade.ruggedNano);
+
+                function addCell(text, className = "") {
+
+                    const cell = document.createElement("td");
+
+                    cell.textContent = text;
+
+                    if (className) {
+                        cell.className = className;
+                    }
+
+                    row.appendChild(cell);
+
+                    return cell;
+                }
+
+                addCell(
+                    trade.date.replace("T", " ").slice(0, 19)
+                );
+
+                addCell(
+                    trade.type,
+                    trade.type === "BUY" ? "buy" : "sell"
+                );
+
+                addCell(formatRugged(rugged));
+
+                addCell(formatTON(ton));
+
+                addCell(formatPrice(ton, rugged));
+
+                addCell(
+                    formatTON(BigInt(trade.tradeFeeNano))
+                );
+
+                addCell(
+                    formatTON(BigInt(trade.networkFeeNano))
+                );
+
+                const txCell = addCell("");
+
+                if (/^[a-f0-9]{64}$/i.test(trade.hash)) {
+
+                    const link = document.createElement("a");
+
+                    link.href =
+                        "https://tonviewer.com/transaction/" +
+                        trade.hash;
+
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = "VIEW / TX";
+                    link.style.color = "#00ff66";
+
+                    txCell.appendChild(link);
+
+                } else {
+
+                    txCell.textContent = "—";
+
+                }
+
+                fragment.appendChild(row);
+            }
+
+            if (sortedTrades.length === 0) {
+
+                const row = document.createElement("tr");
+                const cell = document.createElement("td");
+
+                cell.colSpan = 8;
+                cell.textContent =
+                    "No trades / Нет торговых операций";
+
+                row.appendChild(cell);
+                fragment.appendChild(row);
+            }
+
+            historyBody.replaceChildren(fragment);
+
+            /* TRADE HISTORY TABLE END */
             status.style.color = "#00ff66";
             status.textContent = "● API CONNECTED";
 
