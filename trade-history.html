@@ -372,7 +372,107 @@ footer {
 
 <!-- RUGGED TRADE HISTORY ENGINE START -->
 
-<!-- Engine will be connected in stage 7.11.5 -->
+<script>
+/* RUGGED TRADE HISTORY ENGINE v1.0 */
+
+(() => {
+    "use strict";
+
+    const CONTRACT =
+        "0:f28dd9cb16cba4d220b2d97f499bcc00b804ce0e8a10b99375a0b318726be2cb";
+
+    const API_URL =
+        `https://tonapi.io/v2/blockchain/accounts/${CONTRACT}/transactions?limit=100`;
+
+    const status = document.getElementById("tradeStatus");
+    const message = document.getElementById("tradeStatusMessage");
+    const lastUpdate = document.getElementById("tradeLastUpdate");
+    const refresh = document.getElementById("tradeRefresh");
+
+    let loading = false;
+
+    async function loadTransactions() {
+
+        if (loading) return;
+
+        loading = true;
+        refresh.disabled = true;
+
+        status.style.color = "#3399ff";
+        status.textContent = "● CONNECTING";
+
+        message.textContent =
+            "Connecting to blockchain / Подключение к блокчейну";
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+            () => controller.abort(),
+            20000
+        );
+
+        try {
+
+            const response = await fetch(API_URL, {
+                cache: "no-store",
+                signal: controller.signal
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data.transactions)) {
+                throw new Error("Invalid transaction data");
+            }
+
+            console.log(
+                "RUGGED TRANSACTIONS:",
+                data.transactions
+            );
+
+            status.style.color = "#00ff66";
+            status.textContent = "● API CONNECTED";
+
+            message.textContent =
+                `Transactions received / Получено транзакций: ${data.transactions.length}`;
+
+            lastUpdate.textContent =
+                new Date().toISOString()
+                    .replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        } catch (error) {
+
+            status.style.color = "#ff3333";
+            status.textContent = "● DATA UNAVAILABLE";
+
+            message.textContent =
+                "Blockchain connection failed / Ошибка подключения";
+
+            console.error(
+                "RUGGED TRADE HISTORY:",
+                error
+            );
+
+        } finally {
+
+            clearTimeout(timeout);
+
+            loading = false;
+            refresh.disabled = false;
+
+        }
+    }
+
+    refresh.addEventListener("click", loadTransactions);
+
+    loadTransactions();
+
+})();
+</script>
 
 <!-- RUGGED TRADE HISTORY ENGINE END -->
 
