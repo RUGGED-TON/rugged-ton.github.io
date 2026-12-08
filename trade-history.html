@@ -1040,8 +1040,9 @@ footer {
             status.style.color = "#ff3333";
             status.textContent = "● DATA UNAVAILABLE";
 
-            message.textContent =
-                "Blockchain connection failed / Ошибка подключения";
+           message.textContent =
+    "Data unavailable. Displayed data may be outdated. / " +
+    "Нет соединения. Отображаемые данные могут быть устаревшими.";
 
             console.error(
                 "RUGGED TRADE HISTORY:",
@@ -1065,7 +1066,27 @@ footer {
     loadTransactions();
 
     setInterval(loadTransactions, 60000);
+    /* CONNECTION PROTECTION START */
 
+    window.addEventListener("offline", () => {
+
+        status.style.color = "#ff3333";
+
+        status.textContent = "● OFFLINE";
+
+        message.textContent =
+            "Displayed data may be outdated / " +
+            "Отображаемые данные могут быть устаревшими";
+
+    });
+
+    window.addEventListener("online", () => {
+
+        loadTransactions();
+
+    });
+
+    /* CONNECTION PROTECTION END */
     /* AUTO REFRESH END */
 
 })();
