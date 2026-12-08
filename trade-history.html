@@ -666,7 +666,22 @@ footer {
                             "Trade log decoding failed"
                         );
                     }
+                    let tradeFee = 0n;
 
+                    for (const feeMsg of tx.out_msgs || []) {
+
+                        const feeOpcode = String(
+                            feeMsg.op_code || ""
+                        ).toLowerCase();
+
+                        if (feeOpcode === "0xfdaa7c9d") {
+
+                            tradeFee += BigInt(feeMsg.value);
+
+                        }
+                    }
+
+                    const networkFee = BigInt(tx.total_fees);
                     decodedTrades.push({
                         date: new Date(tx.utime * 1000)
                             .toISOString(),
@@ -675,6 +690,8 @@ footer {
                         tonNano: trade.tonAmount.toString(),
                         supplyNano: trade.totalSupply.toString(),
                         reserveNano: trade.reserve.toString(),
+                                                tradeFeeNano: tradeFee.toString(),
+                        networkFeeNano: networkFee.toString(),
                         hash: tx.hash
                     });
                 }
