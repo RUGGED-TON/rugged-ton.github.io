@@ -713,6 +713,70 @@ footer {
             );
 
             /* BOC DECODER TEST END */
+                        /* TRADE STATISTICS START */
+
+            let buyCount = 0;
+            let sellCount = 0;
+
+            let totalVolumeNano = 0n;
+            let totalTradeFeesNano = 0n;
+            let totalNetworkFeesNano = 0n;
+
+            for (const trade of decodedTrades) {
+
+                const amount = BigInt(trade.tonNano);
+                const fee = BigInt(trade.tradeFeeNano);
+                const network = BigInt(trade.networkFeeNano);
+
+                if (trade.type === "BUY") {
+
+                    buyCount++;
+                    totalVolumeNano += amount;
+
+                } else if (trade.type === "SELL") {
+
+                    sellCount++;
+                    totalVolumeNano += amount + fee;
+
+                }
+
+                totalTradeFeesNano += fee;
+                totalNetworkFeesNano += network;
+            }
+
+            function formatTON(value) {
+
+                const whole = value / 1000000000n;
+
+                const fraction = (value % 1000000000n)
+                    .toString()
+                    .padStart(9, "0")
+                    .replace(/0+$/, "");
+
+                return whole.toLocaleString("en-US") +
+                    (fraction ? "." + fraction : "") +
+                    " TON";
+            }
+
+            document.getElementById("totalTrades")
+                .textContent = decodedTrades.length;
+
+            document.getElementById("buyTrades")
+                .textContent = buyCount;
+
+            document.getElementById("sellTrades")
+                .textContent = sellCount;
+
+            document.getElementById("totalVolume")
+                .textContent = formatTON(totalVolumeNano);
+
+            document.getElementById("totalTradeFees")
+                .textContent = formatTON(totalTradeFeesNano);
+
+            document.getElementById("totalNetworkFees")
+                .textContent = formatTON(totalNetworkFeesNano);
+
+            /* TRADE STATISTICS END */
             status.style.color = "#00ff66";
             status.textContent = "● API CONNECTED";
 
