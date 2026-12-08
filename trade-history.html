@@ -258,7 +258,7 @@ footer {
     </div>
 
     <div class="note">
-        Planned auto refresh / Планируемое автообновление:
+       Auto refresh / Автообновление:
         60 sec
     </div>
 
@@ -1025,7 +1025,7 @@ footer {
 
             /* TRADE HISTORY TABLE END */
             status.style.color = "#00ff66";
-            status.textContent = "● API CONNECTED";
+           status.textContent = "● LIVE";
 
             message.textContent =
                 `Transactions received / Получено транзакций: ${data.transactions.length}`;
@@ -1058,9 +1058,15 @@ footer {
         }
     }
 
+       /* AUTO REFRESH START */
+
     refresh.addEventListener("click", loadTransactions);
 
     loadTransactions();
+
+    setInterval(loadTransactions, 60000);
+
+    /* AUTO REFRESH END */
 
 })();
 </script>
