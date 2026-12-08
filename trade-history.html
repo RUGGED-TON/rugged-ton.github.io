@@ -634,7 +634,68 @@ footer {
                 "RUGGED TRANSACTIONS:",
                 data.transactions
             );
+            /* BOC DECODER TEST START */
 
+            const decodedTrades = [];
+
+            for (const tx of data.transactions) {
+
+                if (tx.success !== true || tx.aborted) {
+                    continue;
+                }
+
+                for (const msg of tx.out_msgs || []) {
+
+                    const opcode = String(
+                        msg.op_code || ""
+                    ).toLowerCase();
+
+                    if (
+                        opcode !== "0xceac8af4" &&
+                        opcode !== "0xef2e2def"
+                    ) {
+                        continue;
+                    }
+
+                    const trade = decodeTradeLog(
+                        msg.raw_body
+                    );
+
+                    if (!trade) {
+                        throw new Error(
+                            "Trade log decoding failed"
+                        );
+                    }
+
+                    decodedTrades.push({
+                        date: new Date(tx.utime * 1000)
+                            .toISOString(),
+                        type: trade.type,
+                        ruggedNano: trade.jettonAmount.toString(),
+                        tonNano: trade.tonAmount.toString(),
+                        supplyNano: trade.totalSupply.toString(),
+                        reserveNano: trade.reserve.toString(),
+                        hash: tx.hash
+                    });
+                }
+            }
+
+            console.table(decodedTrades);
+
+            console.log(
+                "RUGGED BOC TEST:",
+                {
+                    total: decodedTrades.length,
+                    buys: decodedTrades.filter(
+                        t => t.type === "BUY"
+                    ).length,
+                    sells: decodedTrades.filter(
+                        t => t.type === "SELL"
+                    ).length
+                }
+            );
+
+            /* BOC DECODER TEST END */
             status.style.color = "#00ff66";
             status.textContent = "● API CONNECTED";
 
