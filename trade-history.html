@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>RUGGED — Trade History</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: #000;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    text-align: center;
+}
+
+h1 {
+    color: #ff3333;
+    font-size: 32px;
+}
+
+h2 {
+    color: #ff3333;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+.panel {
+    background: #101010;
+    border: 1px solid #660000;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px auto;
+}
+
+.subtitle {
+    color: #aaa;
+    font-size: 14px;
+}
+
+.status {
+    color: #ffcc00;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.statistics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.card {
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 18px 10px;
+}
+
+.label {
+    color: #aaa;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.value {
+    font-size: 23px;
+    font-weight: bold;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.buy {
+    color: #00ff66;
+}
+
+.sell {
+    color: #ff3333;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+    margin-top: 20px;
+}
+
+table {
+    width: 100%;
+    min-width: 950px;
+    border-collapse: collapse;
+}
+
+th {
+    background: #220000;
+    color: #ff5555;
+    padding: 12px;
+    font-size: 13px;
+    border-bottom: 1px solid #660000;
+}
+
+td {
+    padding: 12px;
+    font-size: 13px;
+    border-bottom: 1px solid #333;
+    white-space: nowrap;
+}
+
+tbody tr:hover {
+    background: #171717;
+}
+
+button,
+.back-button {
+    display: inline-block;
+    background: #171717;
+    color: #fff;
+    border: 1px solid #660000;
+    border-radius: 8px;
+    padding: 14px 22px;
+    margin: 10px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+button:not(:disabled):hover,
+.back-button:hover {
+    background: #003319;
+    border-color: #00ff66;
+    color: #00ff66;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.note {
+    color: #aaa;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+footer {
+    color: #666;
+    font-size: 12px;
+    margin-top: 30px;
+}
+
+@media (max-width: 700px) {
+    body {
+        padding: 10px;
+    }
+
+    .statistics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .panel {
+        padding: 12px;
+    }
+
+    .value {
+        font-size: 18px;
+    }
+
+    h1 {
+        font-size: 26px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>RUGGED</h1>
+
+<h2>TRADE HISTORY</h2>
+
+<p class="subtitle">
+    История торговых операций
+</p>
+
+<a class="back-button" href="index.html">
+    ← HOME / ГЛАВНАЯ
+</a>
+
+<!-- SYSTEM STATUS START -->
+
+<section class="panel">
+
+    <h2>SYSTEM STATUS</h2>
+
+    <div id="tradeStatus" class="status">
+        ● ENGINE NOT CONNECTED
+    </div>
+
+    <p class="subtitle" id="tradeStatusMessage">
+        Ожидание подключения блокчейна
+    </p>
+
+    <div class="note">
+        Last update / Последнее обновление:
+        <span id="tradeLastUpdate">—</span>
+    </div>
+
+    <div class="note">
+        Planned auto refresh / Планируемое автообновление:
+        60 sec
+    </div>
+
+    <button id="tradeRefresh" disabled>
+        REFRESH / ОБНОВИТЬ
+    </button>
+
+</section>
+
+<!-- SYSTEM STATUS END -->
+
+
+<!-- TRADE STATISTICS START -->
+
+<section class="panel">
+
+    <h2>TRADE STATISTICS</h2>
+
+    <p class="subtitle">
+        Статистика торговых операций
+    </p>
+
+    <div class="statistics">
+
+        <div class="card">
+            <div class="label">
+                TOTAL TRADES<br>
+                Всего сделок
+            </div>
+            <div class="value" id="totalTrades">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                BUY TRADES<br>
+                Покупки
+            </div>
+            <div class="value buy" id="buyTrades">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                SELL TRADES<br>
+                Продажи
+            </div>
+            <div class="value sell" id="sellTrades">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                TOTAL VOLUME<br>
+                Общий объём
+            </div>
+            <div class="value" id="totalVolume">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                TRADING FEES<br>
+                Торговые комиссии
+            </div>
+            <div class="value" id="totalTradeFees">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                NETWORK FEES<br>
+                Сетевые комиссии контракта
+            </div>
+            <div class="value" id="totalNetworkFees">—</div>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- TRADE STATISTICS END -->
+
+
+<!-- TRADE HISTORY TABLE START -->
+
+<section class="panel">
+
+    <h2>BLOCKCHAIN TRANSACTIONS</h2>
+
+    <p class="subtitle">
+        Торговые операции в блокчейне
+    </p>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>DATE UTC<br>Дата</th>
+                    <th>TYPE<br>Тип</th>
+                    <th>RUGGED<br>Количество</th>
+                    <th>TON<br>Сумма</th>
+                    <th>PRICE<br>Цена</th>
+                    <th>TRADE FEE<br>Комиссия</th>
+                    <th>NETWORK FEE<br>Сеть</th>
+                    <th>TX<br>Транзакция</th>
+                </tr>
+            </thead>
+
+            <tbody id="tradeHistoryBody">
+
+                <tr>
+                    <td colspan="8">
+                        Waiting for blockchain connection /
+                        Ожидание подключения блокчейна
+                    </td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="note">
+        Source / Источник: TON Blockchain — TonAPI
+        <br>
+        BUY amounts include trading fees.
+        SELL amounts exclude trading fees.
+        <br>
+        Суммы покупок включают торговую комиссию.
+        Суммы продаж указаны после её вычета.
+        <br>
+        Network fees refer to the master contract transaction.
+        <br>
+        Сетевые комиссии относятся к транзакции
+        основного контракта.
+    </p>
+
+</section>
+
+<!-- TRADE HISTORY TABLE END -->
+
+
+<!-- RUGGED TRADE HISTORY ENGINE START -->
+
+<!-- Engine will be connected in stage 7.11.5 -->
+
+<!-- RUGGED TRADE HISTORY ENGINE END -->
+
+
+<a class="back-button" href="index.html">
+    ← HOME / ГЛАВНАЯ
+</a>
+
+<footer>
+    RUGGED — TRADE HISTORY v1.0
+    <br>
+    Blockchain Transparency
+</footer>
+
+</div>
+
+</body>
+</html>
