@@ -518,7 +518,7 @@ if (fresh.length === 3) {
 
 #rugMenuItems {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin-top: 15px;
 }
@@ -548,8 +548,7 @@ if (fresh.length === 3) {
 
 /* WORKING MODULES */
 
-.rugNavButton[onclick]:hover,
-.rugNavButton[data-page="dashboard"]:hover {
+.rugNavButton[onclick]:hover {
     background: #003319;
     border-color: #00ff66;
     color: #00ff66;
@@ -595,10 +594,7 @@ if (fresh.length === 3) {
 
     <div id="rugMenuItems" hidden>
 
-        <button class="rugNavButton active"
-                data-page="dashboard">
-            DASHBOARD / ГЛАВНАЯ
-        </button>
+       
 
        <button class="rugNavButton"
         type="button"
