@@ -538,13 +538,7 @@ if (fresh.length === 3) {
     cursor: pointer;
 }
 
-/* CURRENT PAGE */
 
-.rugNavButton.active {
-    background: #330000;
-    border-color: #ff3333;
-    color: #ff3333;
-}
 
 /* WORKING MODULES */
 
@@ -708,7 +702,7 @@ if (fresh.length === 3) {
    
     <!-- RUGGED LIVE STATISTICS START -->
 
-<section id="ruggedStatistics" data-rug-page="dashboard"
+<section id="ruggedStatistics"
 style="max-width:800px; margin:40px auto;
 padding:25px; background:#111; color:#fff;
 border:1px solid #ff3333; border-radius:12px;">
@@ -1116,138 +1110,7 @@ TRUST NOBODY. VERIFY EVERYTHING.
 <!-- RUGGED LIVE STATISTICS ENGINE v1.0 END -->
     
     
-   <!-- RUGGED PAGE ENGINE v2.0 START -->
-
-<style>
-
-[data-rug-page][hidden] {
-    display: none !important;
-}
-
-</style>
-
-<script>
-(function () {
-
-    "use strict";
-
-    const buttons = document.querySelectorAll(
-        ".rugNavButton"
-    );
-
-    const pages = document.querySelectorAll(
-        "[data-rug-page]"
-    );
-
-    const menu =
-        document.getElementById("rugMenuItems");
-
-    const toggle =
-        document.getElementById("rugMenuToggle");
-
-    function openPage(pageName) {
-
-        const available = Array.from(pages).some(
-            page => page.dataset.rugPage === pageName
-        );
-
-        if (!available) return;
-        const navigation = document.getElementById("rugNavigation");
-
-const activePage = Array.from(pages).find(
-    page => page.dataset.rugPage === pageName
-);
-
-navigation.after(activePage);
-
-        pages.forEach(page => {
-
-            page.hidden =
-                page.dataset.rugPage !== pageName;
-
-        });
-
-        buttons.forEach(button => {
-
-            const active =
-                button.dataset.page === pageName;
-
-            button.classList.toggle(
-                "active", active
-            );
-
-            if (active) {
-
-                button.setAttribute(
-                    "aria-current", "page"
-                );
-
-            } else {
-
-                button.removeAttribute(
-                    "aria-current"
-                );
-
-            }
-
-        });
-
-        menu.hidden = true;
-
-        toggle.setAttribute(
-            "aria-expanded", "false"
-        );
-
-        requestAnimationFrame(function () {
-
-            if (typeof Chart !== "undefined") {
-
-                document.querySelectorAll(
-                    "[data-rug-page]:not([hidden]) canvas"
-                ).forEach(canvas => {
-
-                    const chart = Chart.getChart(canvas);
-
-                    if (chart) {
-
-                        chart.resize();
-                        chart.update("none");
-
-                    }
-
-                });
-
-            }
-
-        });
-
-      window.scrollTo({
-    top: 0,
-    behavior: "instant"
-});
-
-    }
-
-    buttons.forEach(button => {
-
-        button.addEventListener("click", function () {
-
-            openPage(button.dataset.page);
-
-        });
-
-    });
-
-    // openPage("dashboard");
-
-    console.info(
-        "RUGGED PAGE ENGINE v2.0 READY"
-    );
-
-})();
-</script>
-
-<!-- RUGGED PAGE ENGINE v2.0 END --> 
+ 
     <footer>RUGGED TON — 2026</footer>
 </body>
 </html>
