@@ -538,11 +538,38 @@ if (fresh.length === 3) {
     cursor: pointer;
 }
 
-.rugNavButton:hover,
+/* CURRENT PAGE */
+
 .rugNavButton.active {
     background: #330000;
     border-color: #ff3333;
     color: #ff3333;
+}
+
+/* WORKING MODULES */
+
+.rugNavButton[onclick]:hover,
+.rugNavButton[data-page="dashboard"]:hover {
+    background: #003319;
+    border-color: #00ff66;
+    color: #00ff66;
+    box-shadow: 0 0 12px rgba(0,255,102,0.25);
+}
+
+/* MODULES UNDER DEVELOPMENT */
+
+.rugNavButton[data-page="roadmap"]:hover,
+.rugNavButton[data-page="information"]:hover {
+    background: #332900;
+    border-color: #ffcc00;
+    color: #ffcc00;
+    box-shadow: 0 0 12px rgba(255,204,0,0.25);
+}
+
+/* SMOOTH TRANSITION */
+
+.rugNavButton {
+    transition: all 0.2s ease;
 }
 
 @media (max-width: 700px) {
