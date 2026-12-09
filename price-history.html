@@ -1321,15 +1321,109 @@ tension: 0
         maintainAspectRatio: false,
         animation: false,
 
+               /* RUGGED INTERACTIVE TOOLTIP START */
+
+        interaction: {
+            mode: "nearest",
+            intersect: true
+        },
+
         plugins: {
 
             legend: {
                 labels: {
                     color: "#ffffff"
                 }
+            },
+
+            tooltip: {
+
+                backgroundColor: "#111111",
+                titleColor: "#ffcc00",
+                bodyColor: "#ffffff",
+                borderColor: "#ff3333",
+                borderWidth: 1,
+                padding: 12,
+                displayColors: false,
+
+                callbacks: {
+
+                    title: function(items) {
+
+                        return new Date(items[0].raw.x)
+                            .toISOString()
+                            .replace("T", " ")
+                            .slice(0, 19) + " UTC";
+
+                    },
+
+                    label: function(context) {
+
+                        if (context.datasetIndex === 2) {
+
+                            return [
+                                "CURRENT PRICE / ТЕКУЩАЯ ЦЕНА",
+                                currentPrice + " TON",
+                                "Source / Источник: coin_price"
+                            ];
+
+                        }
+
+                        const trade =
+                            historicalPrices[context.dataIndex];
+
+                        if (!trade) return "";
+
+                        function formatNano(value) {
+
+                            const amount = BigInt(value);
+
+                            return (
+                                (amount / NANO).toString() +
+                                "." +
+                                (amount % NANO)
+                                    .toString()
+                                    .padStart(9, "0")
+                            );
+
+                        }
+
+                        return [
+
+                            trade.type === "BUY"
+                                ? "BUY / ПОКУПКА"
+                                : "SELL / ПРОДАЖА",
+
+                            "RUGGED: " +
+                                formatNano(trade.ruggedNano),
+
+                            "TON: " +
+                                formatNano(trade.tonNano),
+
+                            "TRADE PRICE / ЦЕНА СДЕЛКИ:",
+
+                            trade.tradePrice + " TON",
+
+                            "CURVE PRICE / ЦЕНА КРИВОЙ:",
+
+                            trade.curvePrice + " TON",
+
+                            "TRADING FEE / КОМИССИЯ:",
+
+                            formatNano(trade.tradeFeeNano) +
+                                " TON"
+
+                        ];
+
+                    }
+
+                }
+
             }
 
         },
+
+        /* RUGGED INTERACTIVE TOOLTIP END */
 
         scales: {
 
