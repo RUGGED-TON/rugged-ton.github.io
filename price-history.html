@@ -770,7 +770,86 @@ async function fetchAllTransactions(signal) {
                 "RUGGED PRICE HISTORY TRANSACTIONS:",
                 data.transactions
             );
+ /* BOC DECODER TEST START */
 
+            const decodedTrades = [];
+
+            for (const tx of data.transactions) {
+
+                if (tx.success !== true || tx.aborted) {
+                    continue;
+                }
+
+                for (const msg of tx.out_msgs || []) {
+
+                    const opcode = String(
+                        msg.op_code || ""
+                    ).toLowerCase();
+
+                    if (
+                        opcode !== "0xceac8af4" &&
+                        opcode !== "0xef2e2def"
+                    ) {
+                        continue;
+                    }
+
+                    const trade = decodeTradeLog(
+                        msg.raw_body
+                    );
+
+                    if (!trade) {
+                        throw new Error(
+                            "Trade log decoding failed"
+                        );
+                    }
+                    let tradeFee = 0n;
+
+                    for (const feeMsg of tx.out_msgs || []) {
+
+                        const feeOpcode = String(
+                            feeMsg.op_code || ""
+                        ).toLowerCase();
+
+                        if (feeOpcode === "0xfdaa7c9d") {
+
+                            tradeFee += BigInt(feeMsg.value);
+
+                        }
+                    }
+
+                    const networkFee = BigInt(tx.total_fees);
+                    decodedTrades.push({
+                        date: new Date(tx.utime * 1000)
+                            .toISOString(),
+                        type: trade.type,
+                        ruggedNano: trade.jettonAmount.toString(),
+                        tonNano: trade.tonAmount.toString(),
+                        supplyNano: trade.totalSupply.toString(),
+                        reserveNano: trade.reserve.toString(),
+                                                tradeFeeNano: tradeFee.toString(),
+                        networkFeeNano: networkFee.toString(),
+                       hash: tx.hash,
+lt: String(tx.lt)
+                    });
+                }
+            }
+
+            console.table(decodedTrades);
+
+            console.log(
+                "RUGGED BOC TEST:",
+                {
+                    total: decodedTrades.length,
+                    buys: decodedTrades.filter(
+                        t => t.type === "BUY"
+                    ).length,
+                    sells: decodedTrades.filter(
+                        t => t.type === "SELL"
+                    ).length
+                }
+            );
+
+            /* BOC DECODER TEST END */
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
