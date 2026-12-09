@@ -1111,7 +1111,7 @@ const currentPrice =
     (currentPriceNano % NANO)
         .toString()
         .padStart(9, "0");
-
+const currentPriceTime = Date.now();
 const lastHistoricalTrade =
     historicalPrices.length > 0
         ? historicalPrices[historicalPrices.length - 1]
@@ -1287,15 +1287,32 @@ tension: 0
                     y: Number(trade.curvePrice)
                 })),
 
-                borderColor: "#ff3333",
+                               borderColor: "#ff3333",
                 backgroundColor: "#ff3333",
                 borderWidth: 2,
                 pointRadius: 4,
                 tension: 0
+            },
+
+            {
+                label: "CURRENT PRICE / ТЕКУЩАЯ ЦЕНА",
+
+                data: [{
+                    x: currentPriceTime,
+                    y: Number(currentPrice)
+                }],
+
+                borderColor: "#ffcc00",
+                backgroundColor: "#ffcc00",
+                pointBackgroundColor: "#ffcc00",
+                pointBorderColor: "#ffffff",
+                pointBorderWidth: 2,
+                pointRadius: 8,
+                pointHoverRadius: 11,
+                showLine: false
             }
 
         ]
-
     },
 
     options: {
