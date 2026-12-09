@@ -1225,6 +1225,125 @@ console.log(
 );
 
 /* PRICE STATISTICS ENGINE END */
+          /* HISTORICAL PRICE CHART ENGINE START */
+
+const chartCanvas =
+    document.getElementById("priceHistoryCanvas");
+
+if (typeof Chart !== "function") {
+    throw new Error("Chart.js unavailable");
+}
+
+const existingChart = Chart.getChart(chartCanvas);
+
+if (existingChart) {
+    existingChart.destroy();
+}
+
+new Chart(chartCanvas, {
+
+    type: "line",
+
+    data: {
+
+        datasets: [
+
+            {
+                label: "TRADE PRICE / ЦЕНА СДЕЛКИ",
+
+                data: historicalPrices.map(trade => ({
+                    x: Date.parse(trade.date),
+                    y: Number(trade.tradePrice)
+                })),
+
+                borderColor: "#ffffff",
+                backgroundColor: "#ffffff",
+                borderWidth: 2,
+                pointRadius: 4,
+                tension: 0
+            },
+
+            {
+                label: "CURVE PRICE / ЦЕНА КРИВОЙ",
+
+                data: historicalPrices.map(trade => ({
+                    x: Date.parse(trade.date),
+                    y: Number(trade.curvePrice)
+                })),
+
+                borderColor: "#ff3333",
+                backgroundColor: "#ff3333",
+                borderWidth: 2,
+                pointRadius: 4,
+                tension: 0
+            }
+
+        ]
+
+    },
+
+    options: {
+
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+
+        plugins: {
+
+            legend: {
+                labels: {
+                    color: "#ffffff"
+                }
+            }
+
+        },
+
+        scales: {
+
+            x: {
+
+                type: "linear",
+
+                ticks: {
+                    color: "#aaaaaa",
+                    maxTicksLimit: 6,
+
+                    callback: function(value) {
+                        return new Date(Number(value))
+                            .toISOString()
+                            .slice(0, 10);
+                    }
+                },
+
+                grid: {
+                    color: "#222222"
+                }
+
+            },
+
+            y: {
+
+                ticks: {
+                    color: "#aaaaaa",
+
+                    callback: function(value) {
+                        return Number(value).toFixed(9);
+                    }
+                },
+
+                grid: {
+                    color: "#222222"
+                }
+
+            }
+
+        }
+
+    }
+
+});
+
+/* HISTORICAL PRICE CHART ENGINE END */  
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
