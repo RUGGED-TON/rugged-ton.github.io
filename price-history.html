@@ -1517,7 +1517,26 @@ tension: 0
     /* RUGGED AUTO REFRESH START */
 
     setInterval(loadPriceHistory, 60000);
+    /* RUGGED NETWORK PROTECTION START */
 
+    window.addEventListener("offline", () => {
+
+        status.style.color = "#ff3333";
+
+        status.textContent = "● OFFLINE";
+
+        message.textContent =
+            "Displayed data may be outdated / Отображаемые данные могут быть устаревшими";
+
+    });
+
+    window.addEventListener("online", () => {
+
+        loadPriceHistory();
+
+    });
+
+    /* RUGGED NETWORK PROTECTION END */
     /* RUGGED AUTO REFRESH END */
     console.info(
         "RUGGED PRICE HISTORY ENGINE v1.0 READY"
