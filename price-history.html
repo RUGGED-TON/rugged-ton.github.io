@@ -416,7 +416,120 @@ footer {
         document.getElementById("priceRefresh");
 
     let loading = false;
+/* TRANSACTION PAGINATION START */
 
+async function fetchAllTransactions(signal) {
+
+    const transactions = [];
+    const seen = new Set();
+
+    const pageSize = 100;
+    const maxPages = 100;
+
+    let beforeLt = null;
+
+    for (let page = 0; page < maxPages; page++) {
+
+        const url = new URL(API_URL);
+
+        url.searchParams.set("limit", pageSize);
+
+        if (beforeLt !== null) {
+
+            url.searchParams.set("before_lt", beforeLt);
+
+        }
+
+        const response = await fetch(url.toString(), {
+
+            cache: "no-store",
+            signal
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error("HTTP " + response.status);
+
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.transactions)) {
+
+            throw new Error("Invalid transaction data");
+
+        }
+
+        const batch = data.transactions;
+
+        for (const tx of batch) {
+
+            if (!tx.hash) {
+
+                throw new Error("Missing transaction hash");
+
+            }
+
+            if (!seen.has(tx.hash)) {
+
+                seen.add(tx.hash);
+
+                transactions.push(tx);
+
+            }
+
+        }
+
+        if (batch.length < pageSize) {
+
+            console.log(
+                "RUGGED PRICE PAGINATION:",
+                {
+                    pages: page + 1,
+                    transactions: transactions.length
+                }
+            );
+
+            return { transactions };
+
+        }
+
+        const last = batch[batch.length - 1];
+
+        if (
+            last.lt == null ||
+            (
+                typeof last.lt === "number" &&
+                !Number.isSafeInteger(last.lt)
+            ) ||
+            !/^\d+$/.test(String(last.lt))
+        ) {
+
+            throw new Error("Invalid pagination cursor");
+
+        }
+
+        const nextLt = String(last.lt);
+
+        if (
+            beforeLt !== null &&
+            BigInt(nextLt) >= BigInt(beforeLt)
+        ) {
+
+            throw new Error("Pagination cursor stalled");
+
+        }
+
+        beforeLt = nextLt;
+
+    }
+
+    throw new Error("Pagination safety limit reached");
+
+}
+
+/* TRANSACTION PAGINATION END */
     async function loadPriceHistory() {
 
         if (loading) return;
@@ -440,21 +553,9 @@ footer {
             message.textContent =
                 "Connecting to blockchain / Подключение к блокчейну";
 
-            const response = await fetch(API_URL, {
-
-                cache: "no-store",
-
-                signal: AbortSignal.timeout(20000)
-
-            });
-
-            if (!response.ok) {
-
-                throw new Error("HTTP " + response.status);
-
-            }
-
-            const data = await response.json();
+           const data = await fetchAllTransactions(
+    AbortSignal.timeout(20000)
+);
 
             if (!Array.isArray(data.transactions)) {
 
