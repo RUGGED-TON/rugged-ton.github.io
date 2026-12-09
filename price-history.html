@@ -1055,6 +1055,91 @@ console.log(
 );
 
 /* HISTORICAL BONDING CURVE PRICE END */
+            /* LIVE CURRENT PRICE START */
+
+const currentPriceResponse = await fetch(
+
+    `https://tonapi.io/v2/blockchain/accounts/${CONTRACT}/methods/coin_price`,
+
+    {
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000)
+    }
+
+);
+
+if (!currentPriceResponse.ok) {
+
+    throw new Error(
+        "Current price HTTP " +
+        currentPriceResponse.status
+    );
+
+}
+
+const currentPriceData =
+    await currentPriceResponse.json();
+
+if (
+    currentPriceData.success !== true ||
+    currentPriceData.exit_code !== 0 ||
+    !Array.isArray(currentPriceData.stack) ||
+    currentPriceData.stack.length === 0 ||
+    currentPriceData.stack[0].type !== "num"
+) {
+
+    throw new Error("Invalid current price response");
+
+}
+
+const currentPriceNano =
+    BigInt(currentPriceData.stack[0].num);
+
+if (currentPriceNano < 0n) {
+
+    throw new Error("Invalid current price");
+
+}
+
+const currentPrice =
+    (currentPriceNano / NANO).toString() +
+    "." +
+    (currentPriceNano % NANO)
+        .toString()
+        .padStart(9, "0");
+
+const lastHistoricalTrade =
+    historicalPrices.length > 0
+        ? historicalPrices[historicalPrices.length - 1]
+        : null;
+
+const priceMatch =
+    lastHistoricalTrade !== null
+        ? BigInt(lastHistoricalTrade.curvePriceNano)
+            === currentPriceNano
+        : null;
+
+console.log(
+    "RUGGED LIVE CURRENT PRICE:",
+    currentPrice
+);
+
+console.log(
+    "RUGGED CURVE VERIFICATION:",
+    {
+        historicalCurvePrice:
+            lastHistoricalTrade?.curvePrice ?? null,
+
+        contractPrice: currentPrice,
+
+        match: priceMatch
+    }
+);
+
+document.getElementById("priceCurrent")
+    .textContent = currentPrice + " TON";
+
+/* LIVE CURRENT PRICE END */
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
