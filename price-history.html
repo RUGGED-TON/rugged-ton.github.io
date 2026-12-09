@@ -933,6 +933,128 @@ console.log(
 );
 
 /* HISTORICAL TRADE PRICE END */
+            /* HISTORICAL BONDING CURVE PRICE START */
+
+const NANO = 1000000000n;
+const FP = 1000000000000000000n;
+
+const CURVE_TON = 1500n * NANO;
+const THRESHOLD = 800000000n * NANO;
+
+const COEFF_VTON = 333333333333333333n;
+const COEFF_VTOKEN = 333333333333333333n;
+const COEFF_K = 444444444444444444n;
+
+function fpMul(a, b) {
+    return a * b / FP;
+}
+
+function fpDiv(a, b) {
+    if (b === 0n) {
+        throw new Error("Division by zero");
+    }
+
+    return a * FP / b;
+}
+
+function toFP(value) {
+    return value * NANO;
+}
+
+function fromFP(value) {
+    return value / NANO;
+}
+
+const V_TON = fpMul(
+    COEFF_VTON,
+    toFP(CURVE_TON)
+);
+
+const V_TOKEN = fpMul(
+    COEFF_VTOKEN,
+    toFP(THRESHOLD)
+);
+
+const K = fpMul(
+    fpMul(
+        COEFF_K,
+        toFP(CURVE_TON)
+    ),
+    toFP(THRESHOLD)
+);
+
+function realTon(remainingFP) {
+
+    return fpDiv(
+        K,
+        V_TOKEN + remainingFP
+    ) - V_TON;
+
+}
+
+function coinPrice(supply) {
+
+    if (supply <= 0n) return 0n;
+
+    if (supply > THRESHOLD) {
+        supply = THRESHOLD;
+    }
+
+    const remainingFP =
+        toFP(THRESHOLD - supply);
+
+    const reserveFP =
+        realTon(remainingFP);
+
+    return fromFP(
+        fpDiv(
+            V_TON + reserveFP,
+            V_TOKEN + remainingFP
+        )
+    );
+
+}
+
+const historicalPrices = historicalTrades.map(trade => {
+
+    const supply = BigInt(trade.supplyNano);
+
+    if (supply < 0n || supply > THRESHOLD) {
+        throw new Error("Invalid historical curve supply");
+    }
+
+    const curvePriceNano = coinPrice(supply);
+
+    const curvePrice =
+        (curvePriceNano / NANO).toString() +
+        "." +
+        (curvePriceNano % NANO)
+            .toString()
+            .padStart(9, "0");
+
+    return {
+        ...trade,
+        curvePrice,
+        curvePriceNano: curvePriceNano.toString()
+    };
+
+});
+
+console.table(
+    historicalPrices.map(trade => ({
+        date: trade.date,
+        type: trade.type,
+        tradePrice: trade.tradePrice,
+        curvePrice: trade.curvePrice
+    }))
+);
+
+console.log(
+    "RUGGED HISTORICAL CURVE PRICE TEST:",
+    historicalPrices
+);
+
+/* HISTORICAL BONDING CURVE PRICE END */
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
