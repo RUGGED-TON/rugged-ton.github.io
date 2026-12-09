@@ -1140,6 +1140,87 @@ document.getElementById("priceCurrent")
     .textContent = currentPrice + " TON";
 
 /* LIVE CURRENT PRICE END */
+            /* PRICE STATISTICS ENGINE START */
+
+let minimumPrice = null;
+let maximumPrice = null;
+
+let buyCount = 0;
+let sellCount = 0;
+
+for (const trade of historicalPrices) {
+
+    const price = BigInt(trade.tradePriceScaled);
+
+    if (minimumPrice === null || price < minimumPrice) {
+
+        minimumPrice = price;
+
+    }
+
+    if (maximumPrice === null || price > maximumPrice) {
+
+        maximumPrice = price;
+
+    }
+
+    if (trade.type === "BUY") {
+
+        buyCount++;
+
+    }
+
+    if (trade.type === "SELL") {
+
+        sellCount++;
+
+    }
+
+}
+
+function formatHistoricalPrice(value) {
+
+    if (value === null) return "—";
+
+    return (
+        (value / PRICE_SCALE).toString() +
+        "." +
+        (value % PRICE_SCALE)
+            .toString()
+            .padStart(12, "0") +
+        " TON"
+    );
+
+}
+
+document.getElementById("priceMinimum")
+    .textContent = formatHistoricalPrice(minimumPrice);
+
+document.getElementById("priceMaximum")
+    .textContent = formatHistoricalPrice(maximumPrice);
+
+document.getElementById("priceTotalTrades")
+    .textContent = historicalPrices.length.toString();
+
+document.getElementById("priceBuyTrades")
+    .textContent = buyCount.toString();
+
+document.getElementById("priceSellTrades")
+    .textContent = sellCount.toString();
+
+console.log(
+    "RUGGED PRICE STATISTICS:",
+    {
+        current: currentPrice,
+        minimum: formatHistoricalPrice(minimumPrice),
+        maximum: formatHistoricalPrice(maximumPrice),
+        total: historicalPrices.length,
+        buys: buyCount,
+        sells: sellCount
+    }
+);
+
+/* PRICE STATISTICS ENGINE END */
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
