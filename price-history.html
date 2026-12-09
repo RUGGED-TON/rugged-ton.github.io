@@ -1514,7 +1514,11 @@ tension: 0
     );
 
     loadPriceHistory();
+    /* RUGGED AUTO REFRESH START */
 
+    setInterval(loadPriceHistory, 60000);
+
+    /* RUGGED AUTO REFRESH END */
     console.info(
         "RUGGED PRICE HISTORY ENGINE v1.0 READY"
     );
