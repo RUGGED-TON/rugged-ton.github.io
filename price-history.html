@@ -1256,11 +1256,27 @@ new Chart(chartCanvas, {
                     y: Number(trade.tradePrice)
                 })),
 
-                borderColor: "#ffffff",
-                backgroundColor: "#ffffff",
-                borderWidth: 2,
-                pointRadius: 4,
-                tension: 0
+               borderColor: "#ffffff",
+backgroundColor: "#ffffff",
+borderWidth: 2,
+
+pointBackgroundColor: historicalPrices.map(trade =>
+    trade.type === "BUY"
+        ? "#00ff66"
+        : "#ff3333"
+),
+
+pointBorderColor: historicalPrices.map(trade =>
+    trade.type === "BUY"
+        ? "#00ff66"
+        : "#ff3333"
+),
+
+pointBorderWidth: 2,
+pointRadius: 6,
+pointHoverRadius: 9,
+
+tension: 0
             },
 
             {
