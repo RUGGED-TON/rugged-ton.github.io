@@ -850,6 +850,89 @@ lt: String(tx.lt)
             );
 
             /* BOC DECODER TEST END */
+            /* HISTORICAL TRADE PRICE START */
+
+const PRICE_SCALE = 1000000000000n;
+
+for (const trade of decodedTrades) {
+
+    if (!/^\d+$/.test(trade.lt)) {
+
+        throw new Error("Invalid trade logical time");
+
+    }
+
+}
+
+const historicalTrades = [...decodedTrades]
+
+    .sort((a, b) => {
+
+        const ltA = BigInt(a.lt);
+        const ltB = BigInt(b.lt);
+
+        return ltA < ltB ? -1 : ltA > ltB ? 1 : 0;
+
+    })
+
+    .map(trade => {
+
+        const ton = BigInt(trade.tonNano);
+        const rugged = BigInt(trade.ruggedNano);
+
+        if (rugged <= 0n || ton < 0n) {
+
+            throw new Error("Invalid trade amounts");
+
+        }
+
+        const scaledPrice =
+            (ton * PRICE_SCALE + rugged / 2n) / rugged;
+
+        const tradePrice =
+            (scaledPrice / PRICE_SCALE).toString() +
+            "." +
+            (scaledPrice % PRICE_SCALE)
+                .toString()
+                .padStart(12, "0");
+
+        return {
+
+            ...trade,
+
+            tradePrice,
+
+            tradePriceScaled: scaledPrice.toString()
+
+        };
+
+    });
+
+console.table(
+
+    historicalTrades.map(trade => ({
+
+        date: trade.date,
+
+        type: trade.type,
+
+        lt: trade.lt,
+
+        price: trade.tradePrice
+
+    }))
+
+);
+
+console.log(
+
+    "RUGGED HISTORICAL PRICE TEST:",
+
+    historicalTrades
+
+);
+
+/* HISTORICAL TRADE PRICE END */
             status.style.color = "#00ff66";
 
             status.textContent = "● API CONNECTED";
