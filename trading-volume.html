@@ -208,7 +208,7 @@ footer {
 }
 
 </style>
-
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 
 <body>
@@ -396,10 +396,7 @@ footer {
 
     <div id="volumeChartBox" class="chart-box">
 
-        <div class="chart-placeholder">
-            Waiting for blockchain data<br>
-            Ожидание данных блокчейна
-        </div>
+       <canvas id="dailyVolumeCanvas"></canvas>
 
     </div>
 
@@ -647,7 +644,17 @@ function renderVolumeStatistics() {
         tradingFees += fee;
 
     }
+try {
 
+    renderDailyVolumeChart(trades);
+
+} catch (error) {
+
+    console.error(
+        "RUGGED DAILY VOLUME CHART ERROR:",
+        error
+    );
+}
     const totalVolume = buyVolume + sellVolume;
 
     const netFlow = buyVolume - sellVolume;
@@ -724,7 +731,242 @@ function renderVolumeStatistics() {
     });
 
 }
+/* RUGGED DAILY VOLUME CHART START */
 
+let dailyVolumeChart = null;
+
+function renderDailyVolumeChart(trades) {
+
+    const canvas =
+        document.getElementById("dailyVolumeCanvas");
+
+    if (!canvas || typeof Chart === "undefined") {
+
+        console.warn("RUGGED CHART LIBRARY UNAVAILABLE");
+
+        return;
+    }
+
+    const DAY = 86400000;
+
+    const now = Date.now();
+
+    const today = Math.floor(now / DAY) * DAY;
+
+    let start = today;
+
+    if (selectedPeriod === "all") {
+
+        for (const trade of trades) {
+
+            const day =
+                Math.floor(Date.parse(trade.date) / DAY) * DAY;
+
+            start = Math.min(start, day);
+        }
+
+    } else {
+
+        start = Math.floor(
+            (now - periodDurations[selectedPeriod]) / DAY
+        ) * DAY;
+    }
+
+    const days = new Map();
+
+    for (let day = start; day <= today; day += DAY) {
+
+        const date =
+            new Date(day).toISOString().slice(0, 10);
+
+        days.set(date, {
+            buy: 0n,
+            sell: 0n
+        });
+    }
+
+    for (const trade of trades) {
+
+        const date = trade.date.slice(0, 10);
+
+        const row = days.get(date);
+
+        if (!row) continue;
+
+        const ton = BigInt(trade.tonNano);
+
+        const fee = BigInt(trade.tradeFeeNano);
+
+        if (trade.type === "BUY") {
+
+            row.buy += ton - fee;
+
+        } else if (trade.type === "SELL") {
+
+            row.sell += ton + fee;
+        }
+    }
+
+    const labels = [...days.keys()];
+
+    const rows = [...days.values()];
+
+    const buyValues = rows.map(
+        row => Number(row.buy) / 1e9
+    );
+
+    const sellValues = rows.map(
+        row => Number(row.sell) / 1e9
+    );
+
+    if (dailyVolumeChart) {
+
+        dailyVolumeChart.destroy();
+    }
+
+    dailyVolumeChart = new Chart(canvas, {
+
+        type: "bar",
+
+        data: {
+
+            labels: labels,
+
+            datasets: [
+
+                {
+                    label: "BUY / ПОКУПКИ",
+                    data: buyValues,
+                    backgroundColor: "rgba(0,255,102,0.65)",
+                    borderColor: "#00ff66",
+                    borderWidth: 1
+                },
+
+                {
+                    label: "SELL / ПРОДАЖИ",
+                    data: sellValues,
+                    backgroundColor: "rgba(255,51,51,0.65)",
+                    borderColor: "#ff3333",
+                    borderWidth: 1
+                }
+
+            ]
+        },
+
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            animation: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+
+                    labels: {
+                        color: "#ffffff"
+                    }
+                },
+
+                tooltip: {
+
+                    callbacks: {
+
+                        title: items =>
+                            items[0].label + " UTC",
+
+                        label: context => {
+
+                            const row =
+                                rows[context.dataIndex];
+
+                            const value =
+                                context.datasetIndex === 0
+                                    ? row.buy
+                                    : row.sell;
+
+                            return context.dataset.label +
+                                ": " +
+                                formatPeriodNano(value) +
+                                " TON";
+                        },
+
+                        footer: items => {
+
+                            const row =
+                                rows[items[0].dataIndex];
+
+                            return "TOTAL / ВСЕГО: " +
+                                formatPeriodNano(
+                                    row.buy + row.sell
+                                ) + " TON";
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+
+                    ticks: {
+                        color: "#aaaaaa",
+                        maxTicksLimit: 12
+                    },
+
+                    grid: {
+                        color: "#222222"
+                    }
+                },
+
+                y: {
+
+                    beginAtZero: true,
+
+                    title: {
+                        display: true,
+                        text: "TON",
+                        color: "#ffffff"
+                    },
+
+                    ticks: {
+                        color: "#aaaaaa"
+                    },
+
+                    grid: {
+                        color: "#222222"
+                    }
+                }
+            }
+        }
+    });
+
+    console.table(
+        labels.map((date, index) => ({
+
+            date: date,
+
+            buyTON: formatPeriodNano(rows[index].buy),
+
+            sellTON: formatPeriodNano(rows[index].sell),
+
+            totalTON: formatPeriodNano(
+                rows[index].buy + rows[index].sell
+            )
+        }))
+    );
+
+    console.log("RUGGED DAILY VOLUME CHART READY");
+}
+
+/* RUGGED DAILY VOLUME CHART END */
 /* RUGGED VOLUME PERIOD ENGINE END */
     /* RUGGED VOLUME PAGINATION START */
 
