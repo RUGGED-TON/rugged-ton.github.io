@@ -416,6 +416,10 @@ footer {
         Суммы покупок включают торговую комиссию.
         Суммы продаж указаны после её вычета.
         <br>
+        Total trading volume excludes trading fees.
+<br>
+Общий объём торгов не включает торговые комиссии.
+<br>
         Network fees refer to the master contract transaction.
         <br>
         Сетевые комиссии относятся к транзакции
@@ -878,7 +882,7 @@ lt: String(tx.lt)
                 if (trade.type === "BUY") {
 
                     buyCount++;
-                    totalVolumeNano += amount;
+                  totalVolumeNano += amount - fee;
 
                 } else if (trade.type === "SELL") {
 
