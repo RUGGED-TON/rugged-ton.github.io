@@ -252,8 +252,8 @@ footer {
     </p>
 
     <p class="note">
-        PLANNED AUTO REFRESH /
-        ПЛАНИРУЕМОЕ АВТООБНОВЛЕНИЕ: 60 SEC
+              AUTO REFRESH /
+        АВТООБНОВЛЕНИЕ: 60 SEC
     </p>
 
     <button id="volumeRefresh" disabled>
@@ -452,8 +452,8 @@ footer {
 
     <p class="note">
 
-        Planned data source: TON Blockchain — TonAPI<br>
-        Планируемый источник: блокчейн TON — TonAPI
+            Data source: TON Blockchain — TonAPI<br>
+        Источник данных: блокчейн TON — TonAPI
 
         <br><br>
 
@@ -1903,7 +1903,11 @@ if (!reserveVerified || !supplyVerified) {
 }
 
 /* RUGGED VERIFIED PERIOD DATA START */
+if (navigator.onLine === false) {
 
+    throw new Error("Offline");
+
+}
 verifiedTrades = verificationTrades;
 
 renderVolumeStatistics();
@@ -1936,13 +1940,25 @@ status.style.color = "#00ff66";
 
         } catch (error) {
 
-            status.style.color = "#ff3333";
+                      status.style.color = "#ff3333";
 
-            status.textContent = "● DATA UNAVAILABLE";
+            if (navigator.onLine === false) {
 
-            message.textContent =
-    "Data unavailable or verification failed. Displayed data may be outdated. / " +
-    "Данные недоступны или не прошли проверку. Отображаемые данные могут быть устаревшими.";
+                status.textContent = "● OFFLINE";
+
+                message.textContent =
+                    "Connection lost. Displayed data may be outdated. / " +
+                    "Соединение потеряно. Отображаемые данные могут быть устаревшими.";
+
+            } else {
+
+                status.textContent = "● DATA UNAVAILABLE";
+
+                message.textContent =
+                    "Data unavailable or verification failed. Displayed data may be outdated. / " +
+                    "Данные недоступны или не прошли проверку. Отображаемые данные могут быть устаревшими.";
+
+            }
 
             console.error(
                 "RUGGED TRADING VOLUME ERROR:",
@@ -1981,7 +1997,33 @@ document.querySelectorAll(".period-button").forEach(button => {
 
 /* RUGGED VOLUME PERIOD BUTTONS END */
     loadTradingVolume();
+    /* RUGGED AUTO REFRESH START */
 
+    setInterval(() => {
+
+        loadTradingVolume();
+
+    }, 60000);
+
+    window.addEventListener("online", () => {
+
+        loadTradingVolume();
+
+    });
+
+    window.addEventListener("offline", () => {
+
+        status.style.color = "#ff3333";
+
+        status.textContent = "● OFFLINE";
+
+        message.textContent =
+            "Connection lost. Displayed data may be outdated. / " +
+            "Соединение потеряно. Отображаемые данные могут быть устаревшими.";
+
+    });
+
+    /* RUGGED AUTO REFRESH END */
     console.info(
         "RUGGED TRADING VOLUME ENGINE v1.0 READY"
     );
