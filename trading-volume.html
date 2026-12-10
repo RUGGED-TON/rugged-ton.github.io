@@ -1046,7 +1046,7 @@ console.log(
 );
 
 /* RUGGED VOLUME TRADE EXTRACTION END */
-            status.style.color = "#00ff66";
+
 /* RUGGED VOLUME DATA VERIFICATION START */
 
 const verificationTrades = [...decodedTrades].sort(
@@ -1229,6 +1229,85 @@ console.log(
 );
 
 /* RUGGED VOLUME DATA VERIFICATION END */
+           /* RUGGED VOLUME STATISTICS START */
+
+if (verificationRows.length < 2) {
+
+    throw new Error(
+        "Not enough trades for mathematical verification"
+    );
+
+}
+
+const reserveVerified = verificationRows
+    .slice(1)
+    .every(row => row.reserveMatch === true);
+
+const supplyVerified = verificationRows
+    .slice(1)
+    .every(row => row.supplyMatch === true);
+
+if (!reserveVerified || !supplyVerified) {
+
+    throw new Error(
+        "RUGGED mathematical verification failed"
+    );
+
+}
+
+const buyTradesCount = verificationTrades.filter(
+    trade => trade.type === "BUY"
+).length;
+
+const sellTradesCount = verificationTrades.filter(
+    trade => trade.type === "SELL"
+).length;
+
+const netFlow = buyVolume - sellVolume;
+
+document.getElementById("volumeTotal").textContent =
+    formatNano(buyVolume + sellVolume) + " TON";
+
+document.getElementById("volumeBuy").textContent =
+    formatNano(buyVolume) + " TON";
+
+document.getElementById("volumeSell").textContent =
+    formatNano(sellVolume) + " TON";
+
+document.getElementById("volumeRugged").textContent =
+    formatNano(ruggedVolume) + " RUGGED";
+
+document.getElementById("volumeTrades").textContent =
+    String(verificationTrades.length);
+
+document.getElementById("volumeBuyTrades").textContent =
+    String(buyTradesCount);
+
+document.getElementById("volumeSellTrades").textContent =
+    String(sellTradesCount);
+
+document.getElementById("volumeFees").textContent =
+    formatNano(tradingFees) + " TON";
+
+const netFlowElement =
+    document.getElementById("volumeNetFlow");
+
+netFlowElement.textContent =
+    (netFlow > 0n ? "+" : "") +
+    formatNano(netFlow) + " TON";
+
+netFlowElement.style.color =
+    netFlow > 0n ? "#00ff66" :
+    netFlow < 0n ? "#ff3333" :
+    "#ffcc00";
+
+console.log(
+    "RUGGED VOLUME STATISTICS UPDATED"
+);
+
+status.style.color = "#00ff66";
+
+/* RUGGED VOLUME STATISTICS END */ 
             status.textContent = "● API CONNECTED";
 
             message.textContent =
@@ -1247,7 +1326,8 @@ console.log(
             status.textContent = "● DATA UNAVAILABLE";
 
             message.textContent =
-                "Blockchain connection failed / Ошибка подключения к блокчейну";
+    "Data unavailable or verification failed. Displayed data may be outdated. / " +
+    "Данные недоступны или не прошли проверку. Отображаемые данные могут быть устаревшими.";
 
             console.error(
                 "RUGGED TRADING VOLUME ERROR:",
