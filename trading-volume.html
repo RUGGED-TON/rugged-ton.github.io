@@ -522,8 +522,8 @@ footer {
     const CONTRACT =
         "0:f28dd9cb16cba4d220b2d97f499bcc00b804ce0e8a10b99375a0b318726be2cb";
 
-    const API_URL =
-        `https://tonapi.io/v2/blockchain/accounts/${CONTRACT}/transactions?limit=100`;
+        const API_URL =
+        `https://tonapi.io/v2/blockchain/accounts/${CONTRACT}/transactions`;
 
     const status =
         document.getElementById("volumeStatus");
@@ -538,7 +538,175 @@ footer {
         document.getElementById("volumeRefresh");
 
     let loading = false;
+    /* RUGGED VOLUME PAGINATION START */
 
+    async function fetchAllTransactions() {
+
+        const pageSize = 100;
+
+        const maxPages = 100;
+
+        const transactions = [];
+
+        const seenHashes = new Set();
+
+        let beforeLt = null;
+
+        let pages = 0;
+
+        while (pages < maxPages) {
+
+            const url = new URL(API_URL);
+
+            url.searchParams.set(
+                "limit",
+                String(pageSize)
+            );
+
+            if (beforeLt !== null) {
+
+                url.searchParams.set(
+                    "before_lt",
+                    beforeLt.toString()
+                );
+
+            }
+
+            const response = await fetch(
+                url.toString(),
+                {
+
+                    cache: "no-store",
+
+                    signal: AbortSignal.timeout(20000)
+
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "HTTP " + response.status
+                );
+
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data.transactions)) {
+
+                throw new Error(
+                    "Invalid transaction data"
+                );
+
+            }
+
+            const batch = data.transactions;
+
+            pages++;
+
+            if (batch.length === 0) {
+
+                break;
+
+            }
+
+            let oldestLt = null;
+
+            for (const tx of batch) {
+
+                if (
+                    typeof tx.hash !== "string" ||
+                    !tx.hash ||
+                    tx.lt === undefined ||
+                    tx.lt === null
+                ) {
+
+                    throw new Error(
+                        "Invalid transaction fields"
+                    );
+
+                }
+
+                if (
+                    typeof tx.lt === "number" &&
+                    !Number.isSafeInteger(tx.lt)
+                ) {
+
+                    throw new Error(
+                        "Unsafe transaction LT"
+                    );
+
+                }
+
+                const lt = BigInt(tx.lt);
+
+                if (
+                    oldestLt === null ||
+                    lt < oldestLt
+                ) {
+
+                    oldestLt = lt;
+
+                }
+
+                if (seenHashes.has(tx.hash)) {
+
+                    continue;
+
+                }
+
+                seenHashes.add(tx.hash);
+
+                transactions.push(tx);
+
+            }
+
+            if (
+                beforeLt !== null &&
+                oldestLt >= beforeLt
+            ) {
+
+                throw new Error(
+                    "Pagination cursor did not advance"
+                );
+
+            }
+
+            if (batch.length < pageSize) {
+
+                break;
+
+            }
+
+            if (pages >= maxPages) {
+
+                throw new Error(
+                    "Pagination limit reached: history incomplete"
+                );
+
+            }
+
+            beforeLt = oldestLt;
+
+        }
+
+        console.log(
+            "RUGGED VOLUME PAGINATION:",
+            {
+
+                pages: pages,
+
+                transactions: transactions.length
+
+            }
+        );
+
+        return transactions;
+
+    }
+
+    /* RUGGED VOLUME PAGINATION END */
     async function loadTradingVolume() {
 
         if (loading) return;
@@ -562,27 +730,11 @@ footer {
             message.textContent =
                 "Connecting to blockchain / Подключение к блокчейну";
 
-            const response = await fetch(API_URL, {
+                       const data = {
 
-                cache: "no-store",
+                transactions: await fetchAllTransactions()
 
-                signal: AbortSignal.timeout(20000)
-
-            });
-
-            if (!response.ok) {
-
-                throw new Error("HTTP " + response.status);
-
-            }
-
-            const data = await response.json();
-
-            if (!Array.isArray(data.transactions)) {
-
-                throw new Error("Invalid transaction data");
-
-            }
+            };
 
             console.log(
                 "RUGGED VOLUME TRANSACTIONS:",
