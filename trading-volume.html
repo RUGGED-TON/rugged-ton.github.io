@@ -512,7 +512,139 @@ footer {
 
 <!-- RUGGED TRADING VOLUME ENGINE START -->
 
-<!-- ENGINE WILL BE CONNECTED IN STAGE 7.13.3 -->
+<script>
+/* RUGGED TRADING VOLUME ENGINE v1.0 */
+
+(() => {
+
+    "use strict";
+
+    const CONTRACT =
+        "0:f28dd9cb16cba4d220b2d97f499bcc00b804ce0e8a10b99375a0b318726be2cb";
+
+    const API_URL =
+        `https://tonapi.io/v2/blockchain/accounts/${CONTRACT}/transactions?limit=100`;
+
+    const status =
+        document.getElementById("volumeStatus");
+
+    const message =
+        document.getElementById("volumeStatusMessage");
+
+    const lastUpdate =
+        document.getElementById("volumeLastUpdate");
+
+    const refresh =
+        document.getElementById("volumeRefresh");
+
+    let loading = false;
+
+    async function loadTradingVolume() {
+
+        if (loading) return;
+
+        loading = true;
+
+        refresh.disabled = true;
+
+        try {
+
+            if (navigator.onLine === false) {
+
+                throw new Error("Offline");
+
+            }
+
+            status.style.color = "#3399ff";
+
+            status.textContent = "● CONNECTING";
+
+            message.textContent =
+                "Connecting to blockchain / Подключение к блокчейну";
+
+            const response = await fetch(API_URL, {
+
+                cache: "no-store",
+
+                signal: AbortSignal.timeout(20000)
+
+            });
+
+            if (!response.ok) {
+
+                throw new Error("HTTP " + response.status);
+
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data.transactions)) {
+
+                throw new Error("Invalid transaction data");
+
+            }
+
+            console.log(
+                "RUGGED VOLUME TRANSACTIONS:",
+                data.transactions
+            );
+
+            console.log(
+                "RUGGED VOLUME TRANSACTION COUNT:",
+                data.transactions.length
+            );
+
+            status.style.color = "#00ff66";
+
+            status.textContent = "● API CONNECTED";
+
+            message.textContent =
+                "Transactions received / Получено транзакций: " +
+                data.transactions.length;
+
+            lastUpdate.textContent =
+                new Date().toISOString()
+                    .replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        } catch (error) {
+
+            status.style.color = "#ff3333";
+
+            status.textContent = "● DATA UNAVAILABLE";
+
+            message.textContent =
+                "Blockchain connection failed / Ошибка подключения к блокчейну";
+
+            console.error(
+                "RUGGED TRADING VOLUME ERROR:",
+                error
+            );
+
+        } finally {
+
+            loading = false;
+
+            refresh.disabled = false;
+
+        }
+
+    }
+
+    refresh.addEventListener(
+        "click",
+        loadTradingVolume
+    );
+
+    loadTradingVolume();
+
+    console.info(
+        "RUGGED TRADING VOLUME ENGINE v1.0 READY"
+    );
+
+})();
+
+</script>
 
 <!-- RUGGED TRADING VOLUME ENGINE END -->
 
