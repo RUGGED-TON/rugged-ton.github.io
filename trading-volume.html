@@ -431,10 +431,7 @@ footer {
 
     <div id="volumeFeesChartBox" class="chart-box">
 
-        <div class="chart-placeholder">
-            Waiting for blockchain data<br>
-            Ожидание данных блокчейна
-        </div>
+        <canvas id="dailyFeesCanvas"></canvas>
 
     </div>
 
@@ -655,6 +652,21 @@ try {
         error
     );
 }
+    /* RUGGED FEES CHART RENDER START */
+
+try {
+
+    renderDailyFeesChart(trades);
+
+} catch (error) {
+
+    console.error(
+        "RUGGED DAILY FEES CHART ERROR:",
+        error
+    );
+}
+
+/* RUGGED FEES CHART RENDER END */
     const totalVolume = buyVolume + sellVolume;
 
     const netFlow = buyVolume - sellVolume;
@@ -967,6 +979,211 @@ function renderDailyVolumeChart(trades) {
 }
 
 /* RUGGED DAILY VOLUME CHART END */
+ /* RUGGED DAILY FEES CHART START */
+
+let dailyFeesChart = null;
+
+function renderDailyFeesChart(trades) {
+
+    const canvas =
+        document.getElementById("dailyFeesCanvas");
+
+    if (!canvas || typeof Chart === "undefined") {
+
+        console.warn("RUGGED FEES CHART LIBRARY UNAVAILABLE");
+
+        return;
+    }
+
+    const DAY = 86400000;
+
+    const now = Date.now();
+
+    const today = Math.floor(now / DAY) * DAY;
+
+    let start = today;
+
+    if (selectedPeriod === "all") {
+
+        for (const trade of trades) {
+
+            const day =
+                Math.floor(Date.parse(trade.date) / DAY) * DAY;
+
+            start = Math.min(start, day);
+        }
+
+    } else {
+
+        start = Math.floor(
+            (now - periodDurations[selectedPeriod]) / DAY
+        ) * DAY;
+    }
+
+    const days = new Map();
+
+    for (let day = start; day <= today; day += DAY) {
+
+        const date =
+            new Date(day).toISOString().slice(0, 10);
+
+        days.set(date, 0n);
+    }
+
+    for (const trade of trades) {
+
+        const date = trade.date.slice(0, 10);
+
+        if (!days.has(date)) continue;
+
+        const fee = BigInt(trade.tradeFeeNano);
+
+        days.set(
+            date,
+            days.get(date) + fee
+        );
+    }
+
+    const labels = [...days.keys()];
+
+    const rows = [...days.values()];
+
+    const feeValues = rows.map(
+        value => Number(value) / 1e9
+    );
+
+    if (dailyFeesChart) {
+
+        dailyFeesChart.destroy();
+    }
+
+    dailyFeesChart = new Chart(canvas, {
+
+        type: "bar",
+
+        data: {
+
+            labels: labels,
+
+            datasets: [
+
+                {
+                    label: "TRADING FEES / ТОРГОВЫЕ КОМИССИИ",
+
+                    data: feeValues,
+
+                    backgroundColor: "rgba(255,204,0,0.65)",
+
+                    borderColor: "#ffcc00",
+
+                    borderWidth: 1
+                }
+
+            ]
+        },
+
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            animation: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+
+                    labels: {
+                        color: "#ffffff"
+                    }
+                },
+
+                tooltip: {
+
+                    callbacks: {
+
+                        title: items =>
+                            items[0].label + " UTC",
+
+                        label: context => {
+
+                            return "FEES / КОМИССИИ: " +
+                                formatPeriodNano(
+                                    rows[context.dataIndex]
+                                ) + " TON";
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+
+                    ticks: {
+                        color: "#aaaaaa",
+                        maxTicksLimit: 12
+                    },
+
+                    grid: {
+                        color: "#222222"
+                    }
+                },
+
+                y: {
+
+                    beginAtZero: true,
+
+                    title: {
+                        display: true,
+                        text: "TON",
+                        color: "#ffffff"
+                    },
+
+                    ticks: {
+                        color: "#aaaaaa"
+                    },
+
+                    grid: {
+                        color: "#222222"
+                    }
+                }
+            }
+        }
+    });
+
+    console.table(
+        labels.map((date, index) => ({
+
+            date: date,
+
+            tradingFeesTON:
+                formatPeriodNano(rows[index])
+
+        }))
+    );
+
+    const totalFees = rows.reduce(
+        (sum, fee) => sum + fee,
+        0n
+    );
+
+    console.log("RUGGED DAILY FEES CHART READY", {
+
+        period: selectedPeriod,
+
+        totalFeesTON: formatPeriodNano(totalFees)
+
+    });
+}
+
+/* RUGGED DAILY FEES CHART END */   
 /* RUGGED VOLUME PERIOD ENGINE END */
     /* RUGGED VOLUME PAGINATION START */
 
