@@ -538,6 +538,194 @@ footer {
         document.getElementById("volumeRefresh");
 
     let loading = false;
+    /* RUGGED VOLUME PERIOD ENGINE START */
+
+let verifiedTrades = null;
+
+let selectedPeriod = "all";
+
+const periodDurations = {
+
+    "24h": 24 * 60 * 60 * 1000,
+
+    "7d": 7 * 24 * 60 * 60 * 1000,
+
+    "30d": 30 * 24 * 60 * 60 * 1000
+
+};
+
+const periodLabels = {
+
+    "24h": "LAST 24 HOURS / ПОСЛЕДНИЕ 24 ЧАСА",
+
+    "7d": "LAST 7 DAYS / ПОСЛЕДНИЕ 7 СУТОК",
+
+    "30d": "LAST 30 DAYS / ПОСЛЕДНИЕ 30 СУТОК",
+
+    "all": "ALL TIME / ЗА ВСЁ ВРЕМЯ"
+
+};
+
+function formatPeriodNano(value) {
+
+    const negative = value < 0n;
+
+    const absolute = negative ? -value : value;
+
+    return (negative ? "-" : "") +
+        (absolute / 1000000000n).toString() +
+        "." +
+        (absolute % 1000000000n)
+            .toString()
+            .padStart(9, "0");
+
+}
+
+function getPeriodTrades() {
+
+    if (verifiedTrades === null) return [];
+
+    if (selectedPeriod === "all") {
+
+        return verifiedTrades;
+
+    }
+
+    const now = Date.now();
+
+    const cutoff = now - periodDurations[selectedPeriod];
+
+    return verifiedTrades.filter(trade => {
+
+        const timestamp = Date.parse(trade.date);
+
+        return timestamp >= cutoff &&
+               timestamp <= now;
+
+    });
+
+}
+
+function renderVolumeStatistics() {
+
+    if (verifiedTrades === null) return;
+
+    const trades = getPeriodTrades();
+
+    let buyVolume = 0n;
+    let sellVolume = 0n;
+    let ruggedVolume = 0n;
+    let tradingFees = 0n;
+
+    let buyCount = 0;
+    let sellCount = 0;
+
+    for (const trade of trades) {
+
+        const ton = BigInt(trade.tonNano);
+
+        const rugged = BigInt(trade.ruggedNano);
+
+        const fee = BigInt(trade.tradeFeeNano);
+
+        if (trade.type === "BUY") {
+
+            buyVolume += ton - fee;
+
+            buyCount++;
+
+        } else if (trade.type === "SELL") {
+
+            sellVolume += ton + fee;
+
+            sellCount++;
+
+        }
+
+        ruggedVolume += rugged;
+
+        tradingFees += fee;
+
+    }
+
+    const totalVolume = buyVolume + sellVolume;
+
+    const netFlow = buyVolume - sellVolume;
+
+    document.getElementById("volumeTotal").textContent =
+        formatPeriodNano(totalVolume) + " TON";
+
+    document.getElementById("volumeBuy").textContent =
+        formatPeriodNano(buyVolume) + " TON";
+
+    document.getElementById("volumeSell").textContent =
+        formatPeriodNano(sellVolume) + " TON";
+
+    document.getElementById("volumeRugged").textContent =
+        formatPeriodNano(ruggedVolume) + " RUGGED";
+
+    document.getElementById("volumeTrades").textContent =
+        String(trades.length);
+
+    document.getElementById("volumeBuyTrades").textContent =
+        String(buyCount);
+
+    document.getElementById("volumeSellTrades").textContent =
+        String(sellCount);
+
+    document.getElementById("volumeFees").textContent =
+        formatPeriodNano(tradingFees) + " TON";
+
+    const netFlowElement =
+        document.getElementById("volumeNetFlow");
+
+    netFlowElement.textContent =
+        (netFlow > 0n ? "+" : "") +
+        formatPeriodNano(netFlow) + " TON";
+
+    netFlowElement.style.color =
+        netFlow > 0n ? "#00ff66" :
+        netFlow < 0n ? "#ff3333" :
+        "#ffcc00";
+
+    document.getElementById("volumePeriodLabel").textContent =
+        periodLabels[selectedPeriod];
+
+    document.querySelectorAll(".period-button").forEach(button => {
+
+        const active =
+            button.dataset.period === selectedPeriod;
+
+        button.classList.toggle("active", active);
+
+        button.setAttribute(
+            "aria-pressed",
+            String(active)
+        );
+
+    });
+
+    console.log("RUGGED VOLUME PERIOD:", {
+
+        period: selectedPeriod,
+
+        trades: trades.length,
+
+        buys: buyCount,
+
+        sells: sellCount,
+
+        totalVolumeTON: formatPeriodNano(totalVolume),
+
+        tradingFeesTON: formatPeriodNano(tradingFees),
+
+        netFlowTON: formatPeriodNano(netFlow)
+
+    });
+
+}
+
+/* RUGGED VOLUME PERIOD ENGINE END */
     /* RUGGED VOLUME PAGINATION START */
 
     async function fetchAllTransactions() {
@@ -1255,55 +1443,23 @@ if (!reserveVerified || !supplyVerified) {
 
 }
 
-const buyTradesCount = verificationTrades.filter(
-    trade => trade.type === "BUY"
-).length;
+/* RUGGED VERIFIED PERIOD DATA START */
 
-const sellTradesCount = verificationTrades.filter(
-    trade => trade.type === "SELL"
-).length;
+verifiedTrades = verificationTrades;
 
-const netFlow = buyVolume - sellVolume;
+renderVolumeStatistics();
 
-document.getElementById("volumeTotal").textContent =
-    formatNano(buyVolume + sellVolume) + " TON";
+document.querySelectorAll(".period-button").forEach(button => {
 
-document.getElementById("volumeBuy").textContent =
-    formatNano(buyVolume) + " TON";
+    button.disabled = false;
 
-document.getElementById("volumeSell").textContent =
-    formatNano(sellVolume) + " TON";
-
-document.getElementById("volumeRugged").textContent =
-    formatNano(ruggedVolume) + " RUGGED";
-
-document.getElementById("volumeTrades").textContent =
-    String(verificationTrades.length);
-
-document.getElementById("volumeBuyTrades").textContent =
-    String(buyTradesCount);
-
-document.getElementById("volumeSellTrades").textContent =
-    String(sellTradesCount);
-
-document.getElementById("volumeFees").textContent =
-    formatNano(tradingFees) + " TON";
-
-const netFlowElement =
-    document.getElementById("volumeNetFlow");
-
-netFlowElement.textContent =
-    (netFlow > 0n ? "+" : "") +
-    formatNano(netFlow) + " TON";
-
-netFlowElement.style.color =
-    netFlow > 0n ? "#00ff66" :
-    netFlow < 0n ? "#ff3333" :
-    "#ffcc00";
+});
 
 console.log(
     "RUGGED VOLUME STATISTICS UPDATED"
 );
+
+/* RUGGED VERIFIED PERIOD DATA END */
 
 status.style.color = "#00ff66";
 
@@ -1348,7 +1504,23 @@ status.style.color = "#00ff66";
         "click",
         loadTradingVolume
     );
+/* RUGGED VOLUME PERIOD BUTTONS START */
 
+document.querySelectorAll(".period-button").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        if (loading || verifiedTrades === null) return;
+
+        selectedPeriod = button.dataset.period;
+
+        renderVolumeStatistics();
+
+    });
+
+});
+
+/* RUGGED VOLUME PERIOD BUTTONS END */
     loadTradingVolume();
 
     console.info(
