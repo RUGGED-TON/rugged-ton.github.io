@@ -1047,7 +1047,188 @@ console.log(
 
 /* RUGGED VOLUME TRADE EXTRACTION END */
             status.style.color = "#00ff66";
+/* RUGGED VOLUME DATA VERIFICATION START */
 
+const verificationTrades = [...decodedTrades].sort(
+    (a, b) => {
+
+        const x = BigInt(a.lt);
+        const y = BigInt(b.lt);
+
+        return x < y ? -1 : x > y ? 1 : 0;
+
+    }
+);
+
+let buyVolume = 0n;
+let sellVolume = 0n;
+let ruggedVolume = 0n;
+let tradingFees = 0n;
+let networkFees = 0n;
+
+let previousReserve = null;
+let previousSupply = null;
+
+const verificationRows = [];
+
+function formatNano(value) {
+
+    const negative = value < 0n;
+
+    const absolute = negative ? -value : value;
+
+    return (negative ? "-" : "") +
+        (absolute / 1000000000n).toString() +
+        "." +
+        (absolute % 1000000000n)
+            .toString()
+            .padStart(9, "0");
+
+}
+
+for (const trade of verificationTrades) {
+
+    const ton = BigInt(trade.tonNano);
+
+    const rugged = BigInt(trade.ruggedNano);
+
+    const fee = BigInt(trade.tradeFeeNano);
+
+    const network = BigInt(trade.networkFeeNano);
+
+    const reserve = BigInt(trade.reserveNano);
+
+    const supply = BigInt(trade.supplyNano);
+
+    if (trade.type !== "BUY" &&
+        trade.type !== "SELL") {
+
+        throw new Error("Invalid trade type");
+
+    }
+
+    const isBuy = trade.type === "BUY";
+
+    const volume = isBuy
+        ? ton - fee
+        : ton + fee;
+
+    if (volume < 0n) {
+
+        throw new Error("Invalid trade volume");
+
+    }
+
+    if (isBuy) {
+
+        buyVolume += volume;
+
+    } else {
+
+        sellVolume += volume;
+
+    }
+
+    ruggedVolume += rugged;
+
+    tradingFees += fee;
+
+    networkFees += network;
+
+    const expectedReserveChange = isBuy
+        ? volume
+        : -volume;
+
+    const expectedSupplyChange = isBuy
+        ? rugged
+        : -rugged;
+
+    const reserveMatch = previousReserve === null
+        ? "INITIAL"
+        : reserve - previousReserve ===
+            expectedReserveChange;
+
+    const supplyMatch = previousSupply === null
+        ? "INITIAL"
+        : supply - previousSupply ===
+            expectedSupplyChange;
+
+    verificationRows.push({
+
+        date: trade.date,
+
+        type: trade.type,
+
+        volumeTON: formatNano(volume),
+
+        tradingFeeTON: formatNano(fee),
+
+        networkFeeTON: formatNano(network),
+
+        reserveTON: formatNano(reserve),
+
+        reserveMatch: reserveMatch,
+
+        supplyMatch: supplyMatch
+
+    });
+
+    previousReserve = reserve;
+
+    previousSupply = supply;
+
+}
+
+console.table(verificationRows);
+
+console.log(
+    "RUGGED VOLUME VERIFICATION:",
+    {
+
+        totalTrades: verificationTrades.length,
+
+        buyVolumeTON: formatNano(buyVolume),
+
+        sellVolumeTON: formatNano(sellVolume),
+
+        totalVolumeTON: formatNano(
+            buyVolume + sellVolume
+        ),
+
+        ruggedVolume: formatNano(ruggedVolume),
+
+        tradingFeesTON: formatNano(tradingFees),
+
+        networkFeesTON: formatNano(networkFees),
+
+        netFlowTON: formatNano(
+            buyVolume - sellVolume
+        ),
+
+        finalReserveTON: previousReserve === null
+            ? null
+            : formatNano(previousReserve),
+
+        finalSupplyRUGGED: previousSupply === null
+            ? null
+            : formatNano(previousSupply),
+
+        reserveVerification: verificationRows.length > 1
+            ? verificationRows.slice(1).every(
+                row => row.reserveMatch === true
+            )
+            : "NOT ENOUGH DATA",
+
+        supplyVerification: verificationRows.length > 1
+            ? verificationRows.slice(1).every(
+                row => row.supplyMatch === true
+            )
+            : "NOT ENOUGH DATA"
+
+    }
+);
+
+/* RUGGED VOLUME DATA VERIFICATION END */
             status.textContent = "● API CONNECTED";
 
             message.textContent =
