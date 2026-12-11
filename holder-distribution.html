@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>RUGGED — Holder Distribution</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: #080808;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 24px 12px;
+}
+
+h1 {
+    color: #ff2020;
+    font-size: 36px;
+}
+
+h2 {
+    color: #ff3333;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+.panel {
+    background: #111;
+    border: 1px solid #660000;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+}
+
+.subtitle {
+    color: #aaa;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.note {
+    color: #aaa;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.status {
+    color: #ffcc00;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.statistics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.card {
+    background: #080808;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 18px 10px;
+}
+
+.label {
+    color: #aaa;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.value {
+    color: #ffcc00;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.green {
+    color: #00ff66;
+}
+
+.red {
+    color: #ff3333;
+}
+
+.blue {
+    color: #3399ff;
+}
+
+.back-button,
+#holderRefresh {
+    display: inline-block;
+    background: #cc0000;
+    color: #ffffff;
+    padding: 15px 25px;
+    margin: 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.back-button:hover,
+#holderRefresh:not(:disabled):hover {
+    background: #003319;
+    color: #00ff66;
+    border-color: #00ff66;
+    box-shadow: 0 0 12px rgba(0,255,102,0.35);
+}
+
+#holderRefresh:disabled {
+    background: #333;
+    color: #888;
+    border-color: #444;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.chart-box {
+    position: relative;
+    width: 100%;
+    height: 400px;
+    background: #080808;
+    border: 1px solid #444;
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 20px;
+}
+
+.chart-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #888;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #444;
+    border-radius: 10px;
+    margin-top: 20px;
+}
+
+.holder-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+    font-size: 13px;
+}
+
+.holder-table th {
+    background: #171717;
+    color: #ff3333;
+    padding: 15px 10px;
+    border-bottom: 1px solid #660000;
+}
+
+.holder-table td {
+    padding: 15px 10px;
+    border-bottom: 1px solid #333;
+    color: #ffffff;
+}
+
+.holder-table tbody tr:hover {
+    background: #181818;
+}
+
+.holder-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.wallet-link {
+    color: #00ff66;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.wallet-link:hover {
+    text-decoration: underline;
+}
+
+footer {
+    color: #777;
+    font-size: 12px;
+    line-height: 1.7;
+    margin: 30px 0;
+}
+
+@media (max-width: 700px) {
+
+    .statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .panel {
+        padding: 12px;
+    }
+
+    .value {
+        font-size: 17px;
+    }
+
+    .chart-box {
+        height: 300px;
+    }
+
+    h2 {
+        font-size: 21px;
+    }
+
+    .holder-table {
+        font-size: 12px;
+    }
+
+}
+
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<img src="logo.png"
+     alt="RUGGED"
+     style="width:280px;max-width:90%;border-radius:20px;">
+
+<h1 translate="no" class="notranslate">RUGGED</h1>
+
+<h2>HOLDER DISTRIBUTION</h2>
+
+<p class="subtitle">
+    Распределение токенов между держателями
+</p>
+
+<a class="back-button" href="index.html">
+    ← DASHBOARD / НА ГЛАВНУЮ
+</a>
+
+
+<!-- SYSTEM STATUS START -->
+
+<section class="panel">
+
+    <h2>SYSTEM STATUS</h2>
+
+    <div id="holderStatus" class="status">
+        ● ENGINE NOT CONNECTED
+    </div>
+
+    <p id="holderStatusMessage" class="subtitle">
+        Waiting for blockchain connection /
+        Ожидание подключения блокчейна
+    </p>
+
+    <p class="note">
+        LAST UPDATE / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ<br>
+        <strong id="holderLastUpdate">—</strong>
+    </p>
+
+    <p class="note">
+        PLANNED AUTO REFRESH /
+        ПЛАНИРУЕМОЕ АВТООБНОВЛЕНИЕ: 60 SEC
+    </p>
+
+    <button id="holderRefresh" disabled>
+        REFRESH / ОБНОВИТЬ
+    </button>
+
+</section>
+
+<!-- SYSTEM STATUS END -->
+
+
+<!-- HOLDER STATISTICS START -->
+
+<section class="panel">
+
+    <h2>HOLDER STATISTICS</h2>
+
+    <p class="subtitle">
+        Статистика держателей RUGGED
+    </p>
+
+    <div class="statistics">
+
+        <div class="card">
+            <div class="label">
+                TOTAL HOLDERS<br>
+                Всего держателей
+            </div>
+            <div class="value green" id="holderTotal">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                CIRCULATING SUPPLY<br>
+                Токены в обращении
+            </div>
+            <div class="value" id="holderCirculating">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                MAXIMUM SUPPLY<br>
+                Максимальная эмиссия
+            </div>
+            <div class="value" id="holderMaxSupply">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                LARGEST HOLDER<br>
+                Крупнейший держатель
+            </div>
+            <div class="value" id="holderLargest">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                TOP 5 HOLDERS<br>
+                Доля TOP 5
+            </div>
+            <div class="value" id="holderTop5">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                TOP 10 HOLDERS<br>
+                Доля TOP 10
+            </div>
+            <div class="value" id="holderTop10">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                OTHER HOLDERS<br>
+                Остальные держатели
+            </div>
+            <div class="value green" id="holderOthers">
+                —
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">
+                CONTRACT RESERVE<br>
+                Резерв контракта
+            </div>
+            <div class="value blue" id="holderReserve">
+                —
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- HOLDER STATISTICS END -->
+
+
+<!-- HOLDER DISTRIBUTION CHART START -->
+
+<section class="panel">
+
+    <h2>HOLDER DISTRIBUTION</h2>
+
+    <p class="subtitle">
+        Распределение токенов в обращении
+    </p>
+
+    <div id="holderChartBox" class="chart-box">
+
+        <div class="chart-placeholder">
+            WAITING FOR VERIFIED BLOCKCHAIN DATA<br>
+            ОЖИДАНИЕ ПРОВЕРЕННЫХ ДАННЫХ БЛОКЧЕЙНА
+        </div>
+
+    </div>
+
+    <p class="note">
+        Distribution of circulating tokens.<br>
+        Распределение токенов в обращении.
+    </p>
+
+</section>
+
+<!-- HOLDER DISTRIBUTION CHART END -->
+
+
+<!-- TOP HOLDERS TABLE START -->
+
+<section class="panel">
+
+    <h2>TOP 10 HOLDERS</h2>
+
+    <p class="subtitle">
+        Десять крупнейших держателей RUGGED
+    </p>
+
+    <div class="table-wrapper">
+
+        <table class="holder-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>
+                        #
+                    </th>
+
+                    <th>
+                        WALLET<br>
+                        КОШЕЛЁК
+                    </th>
+
+                    <th>
+                        BALANCE<br>
+                        БАЛАНС RUGGED
+                    </th>
+
+                    <th>
+                        SHARE<br>
+                        ДОЛЯ %
+                    </th>
+
+                    <th>
+                        VERIFY<br>
+                        ПРОВЕРКА
+                    </th>
+
+                </tr>
+
+            </thead>
+
+            <tbody id="holderTableBody">
+
+                <tr>
+                    <td colspan="5" style="color:#888;">
+                        Waiting for verified data /
+                        Ожидание проверенных данных
+                    </td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="note">
+        Wallet addresses do not necessarily represent
+        individual people.<br>
+        Адреса кошельков не обязательно соответствуют
+        отдельным людям.
+    </p>
+
+</section>
+
+<!-- TOP HOLDERS TABLE END -->
+
+
+<!-- CONTRACT RESERVE START -->
+
+<section class="panel">
+
+    <h2>CONTRACT RESERVE</h2>
+
+    <p class="subtitle">
+        Резерв контракта
+    </p>
+
+    <div class="statistics">
+
+        <div class="card">
+
+            <div class="label">
+                RESERVED TOKENS<br>
+                Зарезервированные токены
+            </div>
+
+            <div class="value blue" id="holderReservedTokens">
+                —
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="label">
+                RESERVE SHARE<br>
+                Доля от максимальной эмиссии
+            </div>
+
+            <div class="value blue" id="holderReserveShare">
+                —
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="label">
+                DATA VERIFICATION<br>
+                Проверка данных
+            </div>
+
+            <div class="value" id="holderVerification">
+                —
+            </div>
+
+        </div>
+
+    </div>
+
+    <p class="note">
+        Contract reserve is reported separately
+        when verified.<br>
+        Резерв контракта отображается отдельно
+        после проверки.
+    </p>
+
+</section>
+
+<!-- CONTRACT RESERVE END -->
+
+
+<!-- HOLDER METHODOLOGY START -->
+
+<section class="panel">
+
+    <h2>METHODOLOGY / МЕТОДОЛОГИЯ</h2>
+
+    <p class="note">
+
+        Planned data source: TON Blockchain — TonAPI<br>
+        Планируемый источник: блокчейн TON — TonAPI
+
+        <br><br>
+
+        Holder share = Wallet balance /
+        Circulating supply × 100%.<br>
+
+        Доля держателя = Баланс кошелька /
+        Токены в обращении × 100%.
+
+        <br><br>
+
+        Holders are ranked by token balance.<br>
+        Держатели сортируются по балансу токенов.
+
+        <br><br>
+
+        TOP 5 and TOP 10 represent combined shares
+        of the largest holders.<br>
+
+        TOP 5 и TOP 10 показывают суммарные доли
+        крупнейших держателей.
+
+        <br><br>
+
+        Other holders represent holders outside TOP 10.<br>
+        Остальные держатели — держатели вне TOP 10.
+
+        <br><br>
+
+        Verified contract reserves are reported separately.<br>
+        Проверенные резервы контракта учитываются отдельно.
+
+        <br><br>
+
+        Reserve share = Verified reserve /
+        Maximum supply × 100%.<br>
+
+        Доля резерва = Проверенный резерв /
+        Максимальная эмиссия × 100%.
+
+        <br><br>
+
+        Unknown wallets are not automatically classified
+        as service wallets.<br>
+
+        Неизвестные кошельки автоматически
+        не классифицируются как служебные.
+
+        <br><br>
+
+        Wallet count does not equal the number of people.<br>
+        Количество кошельков не равно количеству людей.
+
+        <br><br>
+
+        Unverified data is not displayed as confirmed.<br>
+        Непроверенные данные не отображаются
+        как подтверждённые.
+
+    </p>
+
+    <p class="note" style="color:#ffcc00">
+
+        BLOCKCHAIN DATA — NOT A FORECAST<br>
+        ДАННЫЕ БЛОКЧЕЙНА — НЕ ПРОГНОЗ
+
+    </p>
+
+</section>
+
+<!-- HOLDER METHODOLOGY END -->
+
+
+<!-- RUGGED HOLDER DISTRIBUTION ENGINE START -->
+
+<script>
+
+/* RUGGED HOLDER DISTRIBUTION ENGINE v1.0 */
+
+/* Blockchain connection will be implemented
+   in the next development stage. */
+
+console.info(
+    "RUGGED HOLDER DISTRIBUTION INTERFACE v1.0 READY"
+);
+
+</script>
+
+<!-- RUGGED HOLDER DISTRIBUTION ENGINE END -->
+
+
+<a class="back-button" href="index.html">
+    ← DASHBOARD / НА ГЛАВНУЮ
+</a>
+
+<h3 style="color:#ff3333">
+    TRUST NOBODY. VERIFY EVERYTHING.
+</h3>
+
+<footer>
+    RUGGED — HOLDER DISTRIBUTION v1.0
+    <br>
+    Blockchain Transparency
+    <br>
+    RUGGED TON — 2026
+</footer>
+
+</div>
+
+</body>
+</html>
