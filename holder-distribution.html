@@ -1809,7 +1809,187 @@ footer {
     }
 
     /* RUGGED HOLDER CHART ENGINE END */
+    /* RUGGED TOP HOLDERS ENGINE START */
 
+    function clearHolderTable() {
+
+        const body =
+            document.getElementById("holderTableBody");
+
+        body.innerHTML = `
+            <tr>
+                <td colspan="5" style="color:#888;">
+                    Waiting for verified data /
+                    Ожидание проверенных данных
+                </td>
+            </tr>
+        `;
+
+    }
+
+
+    function renderHolderTable(verification) {
+
+        if (!verification.valid) {
+
+            throw new Error(
+                "Unverified holder table data"
+            );
+
+        }
+
+        const holders =
+            verification.holders;
+
+        const issuedSupply =
+            verification.issuedSupplyNano;
+
+        const top10 =
+            holders.slice(0, 10);
+
+        const top10Balance =
+            sumHolderBalances(top10);
+
+        const otherBalance =
+            sumHolderBalances(holders.slice(10));
+
+        if (
+            top10Balance + otherBalance !==
+            issuedSupply
+        ) {
+
+            throw new Error(
+                "Holder table balance mismatch"
+            );
+
+        }
+
+        const body =
+            document.getElementById("holderTableBody");
+
+        body.replaceChildren();
+
+        if (top10.length === 0) {
+
+            body.innerHTML = `
+                <tr>
+                    <td colspan="5" style="color:#888;">
+                        NO HOLDERS / НЕТ ДЕРЖАТЕЛЕЙ
+                    </td>
+                </tr>
+            `;
+
+            return;
+
+        }
+
+        top10.forEach((holder, index) => {
+
+            const row =
+                document.createElement("tr");
+
+            const rank =
+                document.createElement("td");
+
+            rank.textContent =
+                String(index + 1);
+
+            rank.style.color = "#ffcc00";
+
+            rank.style.fontWeight = "bold";
+
+
+            const wallet =
+                document.createElement("td");
+
+            wallet.textContent =
+                holder.owner.slice(0, 14) +
+                "..." +
+                holder.owner.slice(-10);
+
+            wallet.title = holder.owner;
+
+
+            const balance =
+                document.createElement("td");
+
+            balance.textContent =
+                formatHolderNano(
+                    holder.balanceNano
+                );
+
+            balance.style.color = "#ffcc00";
+
+
+            const share =
+                document.createElement("td");
+
+            share.textContent =
+                formatHolderPercent(
+                    holder.balanceNano,
+                    issuedSupply
+                );
+
+
+            const verify =
+                document.createElement("td");
+
+            const link =
+                document.createElement("a");
+
+            link.className = "wallet-link";
+
+            link.href =
+                "https://tonviewer.com/" +
+                encodeURIComponent(holder.owner);
+
+            link.target = "_blank";
+
+            link.rel = "noopener noreferrer";
+
+            link.textContent = "VIEW / ПРОВЕРИТЬ";
+
+            link.title = holder.owner;
+
+            verify.appendChild(link);
+
+            row.append(
+                rank,
+                wallet,
+                balance,
+                share,
+                verify
+            );
+
+            body.appendChild(row);
+
+        });
+
+        console.log(
+            "RUGGED TOP HOLDERS VERIFICATION:",
+            {
+                totalHolders: holders.length,
+
+                displayedHolders: top10.length,
+
+                top10BalanceNano:
+                    top10Balance.toString(),
+
+                otherBalanceNano:
+                    otherBalance.toString(),
+
+                issuedSupplyNano:
+                    issuedSupply.toString(),
+
+                match:
+                    top10Balance + otherBalance ===
+                    issuedSupply
+            }
+        );
+
+    }
+
+    /* RUGGED TOP HOLDERS ENGINE END */
     /* RUGGED HOLDER DATA LOADER START */
 
     async function loadHolderDistribution() {
@@ -1825,6 +2005,7 @@ footer {
         verificationIndicator.textContent = "PENDING";
         clearHolderStatistics();
                 clearHolderChart();
+        clearHolderTable();
         refresh.disabled = true;
 
         try {
@@ -2037,6 +2218,7 @@ footer {
             }
             renderHolderStatistics(verification);
             renderHolderChart(verification);
+            renderHolderTable(verification);
                      status.style.color = "#00ff66";
 
             status.textContent =
@@ -2061,6 +2243,7 @@ footer {
         } catch (error) {
             clearHolderStatistics();
             clearHolderChart();
+            clearHolderTable();
             if (
                 verificationIndicator.textContent !==
                 "MISMATCH"
