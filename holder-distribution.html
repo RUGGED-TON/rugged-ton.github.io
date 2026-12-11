@@ -284,8 +284,8 @@ footer {
     </p>
 
     <p class="note">
-        PLANNED AUTO REFRESH /
-        ПЛАНИРУЕМОЕ АВТООБНОВЛЕНИЕ: 60 SEC
+                AUTO REFRESH /
+        АВТООБНОВЛЕНИЕ: 60 SEC
     </p>
 
     <button id="holderRefresh" disabled>
@@ -2264,10 +2264,12 @@ footer {
                     ? "● OFFLINE"
                     : "● DATA UNAVAILABLE";
 
-            message.textContent =
-                "Unable to load blockchain data / " +
-                "Не удалось получить данные блокчейна";
-
+                        message.textContent =
+                navigator.onLine === false
+                    ? "Internet connection lost / " +
+                      "Интернет-соединение потеряно"
+                    : "Unable to load blockchain data / " +
+                      "Не удалось получить данные блокчейна";
             console.error(
                 "RUGGED HOLDER DISTRIBUTION ERROR:",
                 error
@@ -2291,7 +2293,44 @@ footer {
     );
 
     loadHolderDistribution();
+    /* RUGGED HOLDER AUTO REFRESH START */
 
+    setInterval(() => {
+
+        loadHolderDistribution();
+
+    }, 60000);
+
+    window.addEventListener("online", () => {
+
+        loadHolderDistribution();
+
+    });
+
+    window.addEventListener("offline", () => {
+
+        status.style.color = "#ff3333";
+
+        status.textContent = "● OFFLINE";
+
+        message.textContent =
+            "Internet connection lost / " +
+            "Интернет-соединение потеряно";
+
+        clearHolderStatistics();
+        clearHolderChart();
+        clearHolderTable();
+
+        const verificationElement =
+            document.getElementById("holderVerification");
+
+        verificationElement.style.color = "#ff3333";
+
+        verificationElement.textContent = "UNAVAILABLE";
+
+    });
+
+    /* RUGGED HOLDER AUTO REFRESH END */
     console.info(
         "RUGGED HOLDER DISTRIBUTION ENGINE v1.0 READY"
     );
