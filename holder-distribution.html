@@ -552,10 +552,10 @@ footer {
     </div>
 
     <p class="note">
-        Contract reserve is reported separately
-        when verified.<br>
-        Резерв контракта отображается отдельно
-        после проверки.
+              Reserve parameter obtained from get_bcl_data.<br>
+        Параметр резерва получен из get_bcl_data.<br>
+        Not an issued wallet balance.<br>
+        Не является балансом выпущенных токенов.
     </p>
 
 </section>
@@ -571,16 +571,16 @@ footer {
 
     <p class="note">
 
-        Planned data source: TON Blockchain — TonAPI<br>
-        Планируемый источник: блокчейн TON — TonAPI
+               Data source: TON Blockchain — TonAPI<br>
+        Источник данных: блокчейн TON — TonAPI
 
         <br><br>
 
-        Holder share = Wallet balance /
-        Circulating supply × 100%.<br>
+               Holder share = Total owner balance /
+        Issued supply × 100%.<br>
 
-        Доля держателя = Баланс кошелька /
-        Токены в обращении × 100%.
+        Доля держателя = Суммарный баланс владельца /
+        Выпущенная эмиссия × 100%.
 
         <br><br>
 
@@ -602,15 +602,15 @@ footer {
 
         <br><br>
 
-        Verified contract reserves are reported separately.<br>
-        Проверенные резервы контракта учитываются отдельно.
+            The reserve parameter is not an issued wallet balance.<br>
+        Параметр резерва не является балансом выпущенных токенов.
 
         <br><br>
 
-        Reserve share = Verified reserve /
+               Reserve share = Contract reserve parameter /
         Maximum supply × 100%.<br>
 
-        Доля резерва = Проверенный резерв /
+        Доля резерва = Параметр резерва контракта /
         Максимальная эмиссия × 100%.
 
         <br><br>
@@ -1119,6 +1119,257 @@ footer {
 
     /* RUGGED HOLDER VERIFICATION ENGINE END */
 
+    /* RUGGED HOLDER STATISTICS ENGINE START */
+
+    function formatHolderNano(value) {
+
+        const scale = 1000000000n;
+
+        const integer = value / scale;
+
+        const fraction = value % scale;
+
+        const formattedInteger =
+            integer.toString().replace(
+                /\B(?=(\d{3})+(?!\d))/g,
+                " "
+            );
+
+        if (fraction === 0n) {
+
+            return formattedInteger;
+
+        }
+
+        return formattedInteger + "." +
+            fraction.toString()
+                .padStart(9, "0")
+                .replace(/0+$/, "");
+
+    }
+
+
+    function formatHolderPercent(part, total) {
+
+        if (total <= 0n) {
+
+            return "—";
+
+        }
+
+        const precision = 10000n;
+
+        const scaled =
+            (
+                part * 100n * precision +
+                total / 2n
+            ) / total;
+
+        const integer =
+            scaled / precision;
+
+        const fraction =
+            scaled % precision;
+
+        return integer.toString() + "." +
+            fraction.toString()
+                .padStart(4, "0") + "%";
+
+    }
+
+
+    function sumHolderBalances(holders) {
+
+        return holders.reduce(
+
+            (sum, holder) =>
+                sum + holder.balanceNano,
+
+            0n
+
+        );
+
+    }
+
+
+    function clearHolderStatistics() {
+
+        const ids = [
+
+            "holderTotal",
+
+            "holderCirculating",
+
+            "holderMaxSupply",
+
+            "holderLargest",
+
+            "holderTop5",
+
+            "holderTop10",
+
+            "holderOthers",
+
+            "holderReserve",
+
+            "holderReservedTokens",
+
+            "holderReserveShare"
+
+        ];
+
+        for (const id of ids) {
+
+            document.getElementById(id)
+                .textContent = "—";
+
+        }
+
+    }
+
+
+    function renderHolderStatistics(verification) {
+
+        if (!verification.valid) {
+
+            throw new Error(
+                "Unverified holder statistics"
+            );
+
+        }
+
+        const holders =
+            verification.holders;
+
+        const issuedSupply =
+            verification.issuedSupplyNano;
+
+        const maximumSupply =
+            verification.maximumSupplyNano;
+
+        const reserve =
+            verification.reserveNano;
+
+        const largestBalance =
+            holders.length > 0
+                ? holders[0].balanceNano
+                : 0n;
+
+        const top5Balance =
+            sumHolderBalances(
+                holders.slice(0, 5)
+            );
+
+        const top10Balance =
+            sumHolderBalances(
+                holders.slice(0, 10)
+            );
+
+        const otherBalance =
+            sumHolderBalances(
+                holders.slice(10)
+            );
+
+        if (
+            top10Balance + otherBalance !==
+            issuedSupply
+        ) {
+
+            throw new Error(
+                "Holder distribution mismatch"
+            );
+
+        }
+
+        const statistics = {
+
+            holderTotal:
+                holders.length.toString(),
+
+            holderCirculating:
+                formatHolderNano(issuedSupply),
+
+            holderMaxSupply:
+                formatHolderNano(maximumSupply),
+
+            holderLargest:
+                formatHolderPercent(
+                    largestBalance,
+                    issuedSupply
+                ),
+
+            holderTop5:
+                formatHolderPercent(
+                    top5Balance,
+                    issuedSupply
+                ),
+
+            holderTop10:
+                formatHolderPercent(
+                    top10Balance,
+                    issuedSupply
+                ),
+
+            holderOthers:
+                formatHolderPercent(
+                    otherBalance,
+                    issuedSupply
+                ),
+
+            holderReserve:
+                formatHolderNano(reserve),
+
+            holderReservedTokens:
+                formatHolderNano(reserve),
+
+            holderReserveShare:
+                formatHolderPercent(
+                    reserve,
+                    maximumSupply
+                )
+
+        };
+
+        for (
+            const [id, value] of
+            Object.entries(statistics)
+        ) {
+
+            document.getElementById(id)
+                .textContent = value;
+
+        }
+
+        console.log(
+            "RUGGED HOLDER STATISTICS:",
+            statistics
+        );
+
+        console.log(
+            "RUGGED DISTRIBUTION VERIFICATION:",
+            {
+
+                top10BalanceNano:
+                    top10Balance.toString(),
+
+                otherBalanceNano:
+                    otherBalance.toString(),
+
+                issuedSupplyNano:
+                    issuedSupply.toString(),
+
+                match:
+                    top10Balance +
+                    otherBalance ===
+                    issuedSupply
+
+            }
+        );
+
+    }
+
+    /* RUGGED HOLDER STATISTICS ENGINE END */
+
 
     /* RUGGED HOLDER DATA LOADER START */
 
@@ -1133,7 +1384,7 @@ footer {
         verificationIndicator.style.color = "#ffcc00";
 
         verificationIndicator.textContent = "PENDING";
-
+        clearHolderStatistics();
         refresh.disabled = true;
 
         try {
@@ -1344,6 +1595,7 @@ footer {
                 throw new Error("Offline");
 
             }
+            renderHolderStatistics(verification);
 
                      status.style.color = "#00ff66";
 
@@ -1367,6 +1619,20 @@ footer {
                     .slice(0, 19) + " UTC";
 
         } catch (error) {
+            clearHolderStatistics();
+
+            if (
+                verificationIndicator.textContent !==
+                "MISMATCH"
+            ) {
+
+                verificationIndicator.style.color =
+                    "#ff3333";
+
+                verificationIndicator.textContent =
+                    "UNAVAILABLE";
+
+            }
 
             status.style.color = "#ff3333";
 
