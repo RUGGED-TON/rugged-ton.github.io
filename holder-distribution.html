@@ -875,6 +875,250 @@ footer {
 
     /* RUGGED HOLDER PAGINATION END */
 
+    /* RUGGED HOLDER VERIFICATION ENGINE START */
+
+    function verifyHolderData(
+
+        holderData,
+
+        jettonData,
+
+        bclData,
+
+        totalBalance
+
+    ) {
+
+        if (
+            typeof jettonData.total_supply !== "string" ||
+            !/^\d+$/.test(jettonData.total_supply)
+        ) {
+
+            throw new Error(
+                "Invalid jetton total supply"
+            );
+
+        }
+
+        function readStackNumber(index) {
+
+            const item = bclData.stack[index];
+
+            if (
+                !item ||
+                item.type !== "num" ||
+                typeof item.num !== "string" ||
+                !/^(0x[0-9a-f]+|\d+)$/i.test(item.num)
+            ) {
+
+                throw new Error(
+                    "Invalid contract stack index " + index
+                );
+
+            }
+
+            return BigInt(item.num);
+
+        }
+
+        const issuedSupplyNano =
+            BigInt(jettonData.total_supply);
+
+        const curveSupplyNano =
+            readStackNumber(1);
+
+        const thresholdNano =
+            readStackNumber(2);
+
+        const reserveNano =
+            readStackNumber(3);
+
+        const phase =
+            readStackNumber(11);
+
+        const maximumSupplyNano =
+            thresholdNano + reserveNano;
+
+        const remainingCurveNano =
+            thresholdNano - curveSupplyNano;
+
+        const ownerBalances = new Map();
+
+        const addressPattern =
+            /^-?\d+:[0-9a-f]{64}$/i;
+
+        let addressesValid = true;
+
+        let balancesValid = true;
+
+        for (const holder of holderData.holders) {
+
+            if (
+                !addressPattern.test(holder.owner) ||
+                !addressPattern.test(holder.wallet)
+            ) {
+
+                addressesValid = false;
+
+            }
+
+            if (holder.balanceNano <= 0n) {
+
+                balancesValid = false;
+
+                continue;
+
+            }
+
+            const owner =
+                holder.owner.toLowerCase();
+
+            if (!ownerBalances.has(owner)) {
+
+                ownerBalances.set(owner, {
+
+                    owner: owner,
+
+                    balanceNano: 0n,
+
+                    wallets: []
+
+                });
+
+            }
+
+            const entry =
+                ownerBalances.get(owner);
+
+            entry.balanceNano +=
+                holder.balanceNano;
+
+            entry.wallets.push(
+                holder.wallet
+            );
+
+        }
+
+        const holders =
+            Array.from(ownerBalances.values());
+
+        holders.sort((a, b) => {
+
+            if (a.balanceNano > b.balanceNano) {
+
+                return -1;
+
+            }
+
+            if (a.balanceNano < b.balanceNano) {
+
+                return 1;
+
+            }
+
+            return a.owner.localeCompare(b.owner);
+
+        });
+
+        const groupedBalance =
+            holders.reduce(
+
+                (sum, holder) =>
+                    sum + holder.balanceNano,
+
+                0n
+
+            );
+
+        const checks = {
+
+            paginationMatch:
+                holderData.holders.length ===
+                holderData.total,
+
+            holderCountMatch:
+                Number.isSafeInteger(
+                    jettonData.holders_count
+                ) &&
+                holderData.total ===
+                jettonData.holders_count,
+
+            addressesValid:
+                addressesValid,
+
+            balancesValid:
+                balancesValid,
+
+            uniqueOwnersMatch:
+                holders.length ===
+                jettonData.holders_count,
+
+            holderSupplyMatch:
+                totalBalance === issuedSupplyNano,
+
+            groupedBalanceMatch:
+                groupedBalance === totalBalance,
+
+            bondingCurvePhase:
+                phase === 0n,
+
+            curveSupplyMatch:
+                curveSupplyNano === issuedSupplyNano,
+
+            thresholdValid:
+                thresholdNano > 0n,
+
+            reserveParameterValid:
+                reserveNano >= 0n,
+
+            maximumSupplyMatch:
+                maximumSupplyNano ===
+                1000000000000000000n,
+
+            remainingCurveValid:
+                remainingCurveNano >= 0n,
+
+            allocationMatch:
+                issuedSupplyNano +
+                remainingCurveNano +
+                reserveNano ===
+                maximumSupplyNano
+
+        };
+
+        const valid =
+            Object.values(checks).every(
+                result => result === true
+            );
+
+        return {
+
+            valid: valid,
+
+            checks: checks,
+
+            holders: holders,
+
+            issuedSupplyNano: issuedSupplyNano,
+
+            curveSupplyNano: curveSupplyNano,
+
+            thresholdNano: thresholdNano,
+
+            reserveNano: reserveNano,
+
+            maximumSupplyNano: maximumSupplyNano,
+
+            remainingCurveNano: remainingCurveNano,
+
+            phase: phase
+
+        };
+
+    }
+
+    /* RUGGED HOLDER VERIFICATION ENGINE END */
+
 
     /* RUGGED HOLDER DATA LOADER START */
 
@@ -883,6 +1127,12 @@ footer {
         if (loading) return;
 
         loading = true;
+        const verificationIndicator =
+            document.getElementById("holderVerification");
+
+        verificationIndicator.style.color = "#ffcc00";
+
+        verificationIndicator.textContent = "PENDING";
 
         refresh.disabled = true;
 
@@ -1008,6 +1258,86 @@ footer {
 
                 }
             );
+            /* RUGGED MATHEMATICAL VERIFICATION START */
+
+            const verification = verifyHolderData(
+
+                holderData,
+
+                jettonData,
+
+                bclData,
+
+                totalBalance
+
+            );
+
+            console.log(
+                "RUGGED HOLDER VERIFICATION:",
+                verification.checks
+            );
+
+            console.table(
+                Object.entries(verification.checks)
+                    .map(([check, result]) => ({
+
+                        check: check,
+
+                        result: result
+
+                    }))
+            );
+
+            if (!verification.valid) {
+
+                const verificationElement =
+                    document.getElementById("holderVerification");
+
+                verificationElement.style.color = "#ff3333";
+
+                verificationElement.textContent = "MISMATCH";
+
+                throw new Error(
+                    "Holder mathematical verification failed"
+                );
+
+            }
+
+            console.log(
+                "RUGGED VERIFIED HOLDER TOTALS:",
+                {
+
+                    holders:
+                        verification.holders.length,
+
+                    issuedSupplyNano:
+                        verification.issuedSupplyNano.toString(),
+
+                    holderBalanceNano:
+                        totalBalance.toString(),
+
+                    curveThresholdNano:
+                        verification.thresholdNano.toString(),
+
+                    reserveParameterNano:
+                        verification.reserveNano.toString(),
+
+                    maximumSupplyNano:
+                        verification.maximumSupplyNano.toString(),
+
+                    remainingCurveNano:
+                        verification.remainingCurveNano.toString(),
+
+                    balanceDifferenceNano:
+                        (
+                            verification.issuedSupplyNano -
+                            totalBalance
+                        ).toString()
+
+                }
+            );
+
+            /* RUGGED MATHEMATICAL VERIFICATION END */
 
             if (navigator.onLine === false) {
 
@@ -1015,14 +1345,21 @@ footer {
 
             }
 
-            status.style.color = "#ffcc00";
+                     status.style.color = "#00ff66";
 
             status.textContent =
-                "● API CONNECTED — VERIFICATION PENDING";
+                "● API CONNECTED — DATA VERIFIED";
 
             message.textContent =
-                "Data received. Mathematical verification pending. / " +
-                "Данные получены. Ожидается математическая проверка.";
+                "Holder balances and supply verified / " +
+                "Балансы держателей и эмиссия сверены";
+
+            const verificationElement =
+                document.getElementById("holderVerification");
+
+            verificationElement.style.color = "#00ff66";
+
+            verificationElement.textContent = "MATCH";
 
             lastUpdate.textContent =
                 new Date().toISOString()
