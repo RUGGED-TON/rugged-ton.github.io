@@ -680,7 +680,141 @@ Module completion is not a measure of total project readiness.<br>
       
 
     </div>
+<!-- DEX MIGRATION CHECKLIST START -->
 
+<h3 class="yellow">
+    DEX MIGRATION CHECKLIST
+</h3>
+
+<p class="subtitle">
+    Контрольные условия перехода на DEX
+</p>
+
+<div class="roadmap-list">
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            01 — BONDING CURVE COMPLETION
+        </div>
+
+        <div class="item-description">
+            Reaching the Bonding Curve threshold
+            of 800,000,000 RUGGED.
+            <br>
+            Достижение порога Bonding Curve
+            в 800 000 000 RUGGED.
+        </div>
+
+    </div>
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            02 — CONTRACT VERIFICATION
+        </div>
+
+        <div class="item-description">
+            Verification of smart contract state
+            and migration conditions.
+            <br>
+            Проверка состояния смарт-контракта
+            и условий перехода.
+        </div>
+
+    </div>
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            03 — DEX MIGRATION
+        </div>
+
+        <div class="item-description">
+            Blockchain confirmation of actual
+            migration to DEX.
+            <br>
+            Подтверждение фактического
+            перехода на DEX в блокчейне.
+        </div>
+
+    </div>
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            04 — LIQUIDITY VERIFICATION
+        </div>
+
+        <div class="item-description">
+            Verification of liquidity pool
+            addresses, assets and reserves.
+            <br>
+            Проверка адресов пулов
+            ликвидности, активов и резервов.
+        </div>
+
+    </div>
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            05 — DEX MARKET DATA
+        </div>
+
+        <div class="item-description">
+            Verification of available market
+            prices, liquidity and trading data.
+            <br>
+            Проверка доступных рыночных цен,
+            ликвидности и торговых данных.
+        </div>
+
+    </div>
+
+    <div class="roadmap-item conditional">
+
+        <div class="item-title">
+            06 — DEX CALCULATOR
+        </div>
+
+        <div class="item-description">
+            Development and testing of the
+            DEX calculator using verified data.
+            <br>
+            Разработка и тестирование
+            калькулятора DEX на основе
+            проверенных данных.
+        </div>
+
+    </div>
+
+</div>
+
+<p class="note">
+
+    These checkpoints describe required
+    verification steps, not confirmed events.
+
+    <br>
+
+    Эти контрольные пункты описывают
+    необходимые этапы проверки,
+    а не подтверждённые события.
+
+    <br><br>
+
+    Checklist items are not counted as
+    separate development modules.
+
+    <br>
+
+    Контрольные пункты не учитываются
+    как отдельные модули разработки.
+
+</p>
+
+<!-- DEX MIGRATION CHECKLIST END -->
     <p class="note">
 
         No guaranteed listing date.<br>
@@ -1072,14 +1206,14 @@ const conditionalModules = [
 
     {
         title: "DEX MIGRATION / ПЕРЕХОД НА DEX",
-        en: "Migration depends on the applicable smart contract conditions.",
-        ru: "Переход зависит от выполнения соответствующих условий смарт-контракта."
+        en: "Migration depends on the applicable smart contract conditions and requires blockchain confirmation.",
+        ru: "Переход зависит от выполнения условий смарт-контракта и требует подтверждения в блокчейне."
     },
 
     {
         title: "7.19 — DEX CALCULATOR",
-        en: "Development of a DEX-based calculator after confirmed migration and availability of verified liquidity data.",
-        ru: "Разработка калькулятора DEX после подтверждённого перехода и появления проверяемых данных ликвидности."
+        en: "Development of a DEX-based calculator after confirmed migration and availability of verified liquidity and market data.",
+        ru: "Разработка калькулятора DEX после подтверждённого перехода и появления проверяемых данных ликвидности и рынка."
     }
 
 ];
