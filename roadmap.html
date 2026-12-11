@@ -410,7 +410,8 @@ footer {
 
         <br>
 
-        <strong id="roadmapLastUpdate">—</strong>
+       <strong id="roadmapLastUpdate"
+        class="green">2026-12-11</strong>
 
     </p>
 
@@ -514,8 +515,44 @@ footer {
 
         <br><br>
 
-        Progress calculation methodology pending.<br>
-        Методология расчёта прогресса готовится.
+       <strong id="roadmapProgressSummary"
+        class="green">—</strong>
+
+<br>
+
+<strong id="roadmapProgressSummaryRu"
+        class="green">—</strong>
+
+<br><br>
+
+<span id="roadmapConditionalSummary">—</span>
+
+<br>
+
+<span id="roadmapConditionalSummaryRu">—</span>
+
+<br><br>
+
+Progress = Completed / (Completed + In Development + Planned) × 100%
+
+<br>
+
+Прогресс = Завершено / (Завершено + В разработке + Запланировано) × 100%
+
+<br><br>
+
+All modules have equal weight.<br>
+Все модули имеют одинаковый вес.
+
+<br><br>
+
+Conditional stages are excluded from the calculation.<br>
+Условные этапы исключены из расчёта.
+
+<br><br>
+
+Module completion is not a measure of total project readiness.<br>
+Количество завершённых модулей не является показателем готовности всего проекта.
 
     </p>
 
@@ -1146,6 +1183,74 @@ console.info(
 );
 
 /* RUGGED FUTURE MODULES END */
+    /* RUGGED DEVELOPMENT PROGRESS START */
+
+function updateRoadmapProgress() {
+
+    const completed = completedModules.length;
+
+    const development = developmentModules.length;
+
+    const planned = plannedModules.length;
+
+    const conditional = conditionalModules.length;
+
+    const total = completed + development + planned;
+
+    const progress = total > 0
+        ? (completed / total) * 100
+        : 0;
+
+    const progressText = progress.toFixed(2) + "%";
+
+    document.getElementById(
+        "roadmapProgressValue"
+    ).textContent = progressText;
+
+    document.getElementById(
+        "roadmapProgressBar"
+    ).style.width = progressText;
+
+    document.getElementById(
+        "roadmapProgressSummary"
+    ).textContent =
+        completed + " / " + total +
+        " MODULES COMPLETED";
+
+    document.getElementById(
+        "roadmapProgressSummaryRu"
+    ).textContent =
+        "Завершено модулей: " +
+        completed + " из " + total;
+
+    document.getElementById(
+        "roadmapConditionalSummary"
+    ).textContent =
+        conditional + " CONDITIONAL STAGES EXCLUDED";
+
+    document.getElementById(
+        "roadmapConditionalSummaryRu"
+    ).textContent =
+        "Условных этапов вне расчёта: " +
+        conditional;
+
+    console.info(
+        "RUGGED ROADMAP PROGRESS:",
+        {
+            completed: completed,
+            development: development,
+            planned: planned,
+            conditional: conditional,
+            total: total,
+            progress: progressText
+        }
+    );
+
+}
+
+updateRoadmapProgress();
+
+/* RUGGED DEVELOPMENT PROGRESS END */
 console.info(
     "RUGGED ROADMAP INTERFACE v1.0 READY"
 );
