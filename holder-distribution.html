@@ -652,13 +652,425 @@ footer {
 
 /* RUGGED HOLDER DISTRIBUTION ENGINE v1.0 */
 
-/* Blockchain connection will be implemented
-   in the next development stage. */
+(() => {
 
-console.info(
-    "RUGGED HOLDER DISTRIBUTION INTERFACE v1.0 READY"
-);
+    "use strict";
 
+    const CONTRACT =
+        "0:f28dd9cb16cba4d220b2d97f499bcc00b804ce0e8a10b99375a0b318726be2cb";
+
+    const API = "https://tonapi.io/v2";
+
+    const status =
+        document.getElementById("holderStatus");
+
+    const message =
+        document.getElementById("holderStatusMessage");
+
+    const lastUpdate =
+        document.getElementById("holderLastUpdate");
+
+    const refresh =
+        document.getElementById("holderRefresh");
+
+    let loading = false;
+
+    /* RUGGED HOLDER API START */
+
+    async function fetchJSON(url) {
+
+        const response = await fetch(url, {
+
+            cache: "no-store",
+
+            signal: AbortSignal.timeout(20000)
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error(
+                "HTTP " + response.status
+            );
+
+        }
+
+        return await response.json();
+
+    }
+
+    /* RUGGED HOLDER API END */
+
+
+    /* RUGGED HOLDER PAGINATION START */
+
+    async function fetchAllHolders() {
+
+        const pageSize = 100;
+
+        const maxPages = 100;
+
+        const holders = [];
+
+        const seenAddresses = new Set();
+
+        let offset = 0;
+
+        let pages = 0;
+
+        let reportedTotal = null;
+
+        while (pages < maxPages) {
+
+            const url = new URL(
+                API + "/jettons/" +
+                CONTRACT + "/holders"
+            );
+
+            url.searchParams.set(
+                "limit",
+                String(pageSize)
+            );
+
+            url.searchParams.set(
+                "offset",
+                String(offset)
+            );
+
+            const data = await fetchJSON(
+                url.toString()
+            );
+
+            if (!Array.isArray(data.addresses)) {
+
+                throw new Error(
+                    "Invalid holder response"
+                );
+
+            }
+
+            if (
+                !Number.isSafeInteger(data.total) ||
+                data.total < 0
+            ) {
+
+                throw new Error(
+                    "Invalid holder total"
+                );
+
+            }
+
+            if (reportedTotal === null) {
+
+                reportedTotal = data.total;
+
+            } else if (reportedTotal !== data.total) {
+
+                throw new Error(
+                    "Holder count changed during pagination"
+                );
+
+            }
+
+            const batch = data.addresses;
+
+            pages++;
+
+            for (const item of batch) {
+
+                const wallet = item.address;
+
+                const owner = item.owner?.address;
+
+                if (
+                    typeof wallet !== "string" ||
+                    !wallet ||
+                    typeof owner !== "string" ||
+                    !owner
+                ) {
+
+                    throw new Error(
+                        "Invalid holder address"
+                    );
+
+                }
+
+                if (
+                    typeof item.balance !== "string" ||
+                    !/^\d+$/.test(item.balance)
+                ) {
+
+                    throw new Error(
+                        "Invalid holder balance"
+                    );
+
+                }
+
+                if (seenAddresses.has(wallet)) {
+
+                    throw new Error(
+                        "Duplicate jetton wallet"
+                    );
+
+                }
+
+                seenAddresses.add(wallet);
+
+                holders.push({
+
+                    wallet: wallet,
+
+                    owner: owner,
+
+                    balanceNano: BigInt(item.balance)
+
+                });
+
+            }
+
+            offset += batch.length;
+
+            if (offset >= reportedTotal) {
+
+                break;
+
+            }
+
+            if (batch.length === 0) {
+
+                throw new Error(
+                    "Incomplete holder history"
+                );
+
+            }
+
+        }
+
+        if (holders.length !== reportedTotal) {
+
+            throw new Error(
+                "Holder pagination incomplete"
+            );
+
+        }
+
+        console.log(
+            "RUGGED HOLDER PAGINATION:",
+            {
+                pages: pages,
+                received: holders.length,
+                reportedTotal: reportedTotal
+            }
+        );
+
+        return {
+
+            holders: holders,
+
+            total: reportedTotal
+
+        };
+
+    }
+
+    /* RUGGED HOLDER PAGINATION END */
+
+
+    /* RUGGED HOLDER DATA LOADER START */
+
+    async function loadHolderDistribution() {
+
+        if (loading) return;
+
+        loading = true;
+
+        refresh.disabled = true;
+
+        try {
+
+            if (navigator.onLine === false) {
+
+                throw new Error("Offline");
+
+            }
+
+            status.style.color = "#3399ff";
+
+            status.textContent = "● CONNECTING";
+
+            message.textContent =
+                "Connecting to blockchain / " +
+                "Подключение к блокчейну";
+
+            const [
+                holderData,
+                jettonData,
+                bclData
+            ] = await Promise.all([
+
+                fetchAllHolders(),
+
+                fetchJSON(
+                    API + "/jettons/" + CONTRACT
+                ),
+
+                fetchJSON(
+                    API + "/blockchain/accounts/" +
+                    CONTRACT + "/methods/get_bcl_data"
+                )
+
+            ]);
+
+            if (
+                bclData.success !== true ||
+                bclData.exit_code !== 0 ||
+                !Array.isArray(bclData.stack)
+            ) {
+
+                throw new Error(
+                    "Invalid contract response"
+                );
+
+            }
+
+            console.log(
+                "RUGGED HOLDER DATA:",
+                holderData
+            );
+
+            console.log(
+                "RUGGED JETTON DATA:",
+                jettonData
+            );
+
+            console.log(
+                "RUGGED BCL DATA:",
+                bclData
+            );
+
+            console.table(
+                holderData.holders.map(holder => ({
+
+                    owner: holder.owner,
+
+                    wallet: holder.wallet,
+
+                    balanceNano:
+                        holder.balanceNano.toString()
+
+                }))
+            );
+
+            console.table(
+                bclData.stack.map((item, index) => ({
+
+                    index: index,
+
+                    type: item.type,
+
+                    value:
+                        item.num ??
+                        item.cell ??
+                        item.slice ??
+                        "—"
+
+                }))
+            );
+
+            const totalBalance =
+                holderData.holders.reduce(
+
+                    (sum, holder) =>
+                        sum + holder.balanceNano,
+
+                    0n
+
+                );
+
+            console.log(
+                "RUGGED HOLDER RAW TOTALS:",
+                {
+
+                    holdersReceived:
+                        holderData.holders.length,
+
+                    reportedHolders:
+                        holderData.total,
+
+                    jettonHoldersCount:
+                        jettonData.holders_count,
+
+                    jettonTotalSupply:
+                        jettonData.total_supply,
+
+                    totalHolderBalanceNano:
+                        totalBalance.toString()
+
+                }
+            );
+
+            if (navigator.onLine === false) {
+
+                throw new Error("Offline");
+
+            }
+
+            status.style.color = "#ffcc00";
+
+            status.textContent =
+                "● API CONNECTED — VERIFICATION PENDING";
+
+            message.textContent =
+                "Data received. Mathematical verification pending. / " +
+                "Данные получены. Ожидается математическая проверка.";
+
+            lastUpdate.textContent =
+                new Date().toISOString()
+                    .replace("T", " ")
+                    .slice(0, 19) + " UTC";
+
+        } catch (error) {
+
+            status.style.color = "#ff3333";
+
+            status.textContent =
+                navigator.onLine === false
+                    ? "● OFFLINE"
+                    : "● DATA UNAVAILABLE";
+
+            message.textContent =
+                "Unable to load blockchain data / " +
+                "Не удалось получить данные блокчейна";
+
+            console.error(
+                "RUGGED HOLDER DISTRIBUTION ERROR:",
+                error
+            );
+
+        } finally {
+
+            loading = false;
+
+            refresh.disabled = false;
+
+        }
+
+    }
+
+    /* RUGGED HOLDER DATA LOADER END */
+
+    refresh.addEventListener(
+        "click",
+        loadHolderDistribution
+    );
+
+    loadHolderDistribution();
+
+    console.info(
+        "RUGGED HOLDER DISTRIBUTION ENGINE v1.0 READY"
+    );
+
+})();
 </script>
 
 <!-- RUGGED HOLDER DISTRIBUTION ENGINE END -->
