@@ -282,7 +282,68 @@ footer {
     }
 
 }
+/* RUGGED COMPLETED MODULE STYLE START */
 
+#roadmapCompletedList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#roadmapCompletedList .roadmap-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    transition: border-color 0.2s ease;
+}
+
+#roadmapCompletedList .roadmap-item:hover {
+    border-color: #00ff66;
+}
+
+#roadmapCompletedList .item-description {
+    flex-grow: 1;
+}
+
+.module-link {
+    display: inline-block;
+    align-self: flex-start;
+    background: #cc0000;
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.module-link:hover {
+    background: #003319;
+    color: #00ff66;
+    border-color: #00ff66;
+    box-shadow: 0 0 12px rgba(0,255,102,0.35);
+}
+
+.module-link:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+
+    #roadmapCompletedList {
+        grid-template-columns: 1fr;
+    }
+
+    .module-link {
+        width: 100%;
+    }
+
+}
+
+/* RUGGED COMPLETED MODULE STYLE END */
 /* RUGGED ROADMAP STYLE END */
 
 </style>
@@ -510,13 +571,7 @@ footer {
     <div id="roadmapCompletedList"
          class="roadmap-list">
 
-        <div class="placeholder">
-
-            MODULE LIST PENDING<br>
-            СПИСОК МОДУЛЕЙ ГОТОВИТСЯ
-
-        </div>
-
+       
     </div>
 
 </section>
@@ -810,8 +865,193 @@ footer {
 
 /* RUGGED ROADMAP ENGINE v1.0 */
 
-/* Development statistics and progress calculation
-   will be implemented in the next stages. */
+/* RUGGED COMPLETED MODULES START */
+
+const completedModules = [
+
+    {
+        title: "LIVE STATISTICS",
+        en: "Live blockchain token statistics, price, estimated market capitalization and Bonding Curve progress.",
+        ru: "Актуальная статистика токена, цена, расчётная капитализация и прогресс Bonding Curve.",
+        url: "index.html#ruggedStatistics"
+    },
+
+    {
+        title: "MARKET",
+        en: "Market information and DEX monitoring.",
+        ru: "Рыночная информация и мониторинг DEX.",
+        url: "market.html"
+    },
+
+    {
+        title: "BONDING CURVE",
+        en: "Interactive Bonding Curve chart and contract-based price calculations.",
+        ru: "Интерактивный график Bonding Curve и расчёт цены на основе данных контракта.",
+        url: "bonding-curve.html"
+    },
+
+    {
+        title: "CALCULATOR v2.1",
+        en: "Token purchase and sale calculations.",
+        ru: "Расчёт покупки и продажи токенов.",
+        url: "calculator-v2.html"
+    },
+
+    {
+        title: "SCENARIO SIMULATOR",
+        en: "Simulation of purchases, sales and their impact on the Bonding Curve.",
+        ru: "Моделирование покупок, продаж и их влияния на Bonding Curve.",
+        url: "simulator.html"
+    },
+
+    {
+        title: "LABORATORY",
+        en: "Research and mathematical analysis tools.",
+        ru: "Исследовательские инструменты и математический анализ.",
+        url: "laboratory.html"
+    },
+
+    {
+        title: "BTC CYCLES",
+        en: "Historical Bitcoin market cycle analysis.",
+        ru: "Анализ исторических рыночных циклов Bitcoin.",
+        url: "btc-cycles.html"
+    },
+
+    {
+        title: "BTC DRAWDOWN",
+        en: "Historical Bitcoin market drawdown analysis.",
+        ru: "Анализ исторических падений рынка Bitcoin.",
+        url: "btc-drawdown.html"
+    },
+
+    {
+        title: "BTC AVERAGE",
+        en: "Mathematical analysis of historical average drawdowns.",
+        ru: "Математический анализ средних исторических падений.",
+        url: "btc-average.html"
+    },
+
+    {
+        title: "RUGGED SCENARIO",
+        en: "Mathematical scenarios for RUGGED. Not price predictions.",
+        ru: "Математические сценарии для RUGGED. Не прогнозы цены.",
+        url: "rugged-scenario.html"
+    },
+
+    {
+        title: "TOKENOMICS",
+        en: "Token supply, allocation and distribution parameters.",
+        ru: "Эмиссия токена, параметры распределения и резерва.",
+        url: "tokenomics.html"
+    },
+
+    {
+        title: "TRANSPARENCY",
+        en: "Public contract information and blockchain verification.",
+        ru: "Открытая информация о контракте и проверка данных блокчейна.",
+        url: "transparency.html"
+    },
+
+    {
+        title: "TRADE HISTORY",
+        en: "Historical purchase and sale transactions from the blockchain.",
+        ru: "История транзакций покупки и продажи из блокчейна.",
+        url: "trade-history.html"
+    },
+
+    {
+        title: "PRICE HISTORY",
+        en: "Historical execution prices and Bonding Curve price analysis.",
+        ru: "История цен сделок и анализ цены Bonding Curve.",
+        url: "price-history.html"
+    },
+
+    {
+        title: "TRADING VOLUME",
+        en: "Trading volume, fees and net TON flow analysis.",
+        ru: "Анализ объёма торгов, комиссий и чистого потока TON.",
+        url: "trading-volume.html"
+    },
+
+    {
+        title: "HOLDER DISTRIBUTION",
+        en: "Token holder balances, concentration and distribution analysis.",
+        ru: "Анализ балансов держателей, концентрации и распределения токенов.",
+        url: "holder-distribution.html"
+    }
+
+];
+
+function renderCompletedModules() {
+
+    const container = document.getElementById(
+        "roadmapCompletedList"
+    );
+
+    container.replaceChildren();
+
+    completedModules.forEach(module => {
+
+        const card = document.createElement("article");
+
+        card.className = "roadmap-item completed";
+
+        const title = document.createElement("div");
+
+        title.className = "item-title";
+        title.textContent = module.title;
+
+        const description = document.createElement("div");
+
+        description.className = "item-description";
+
+        description.append(
+            module.en,
+            document.createElement("br"),
+            module.ru
+        );
+
+        const status = document.createElement("div");
+
+        status.className = "item-status green";
+
+        status.textContent =
+            "● COMPLETED / ЗАВЕРШЕНО";
+
+        const link = document.createElement("a");
+
+        link.className = "module-link";
+        link.href = module.url;
+
+        link.textContent =
+            "OPEN MODULE / ОТКРЫТЬ";
+
+        card.append(
+            title,
+            description,
+            status,
+            link
+        );
+
+        container.appendChild(card);
+
+    });
+
+    document.getElementById(
+        "roadmapCompleted"
+    ).textContent = completedModules.length;
+
+    console.info(
+        "RUGGED ROADMAP COMPLETED MODULES:",
+        completedModules.length
+    );
+
+}
+
+renderCompletedModules();
+
+/* RUGGED COMPLETED MODULES END */
 
 console.info(
     "RUGGED ROADMAP INTERFACE v1.0 READY"
