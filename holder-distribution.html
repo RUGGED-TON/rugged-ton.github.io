@@ -416,8 +416,14 @@ footer {
     </div>
 
     <p class="note">
-        Distribution of circulating tokens.<br>
-        Распределение токенов в обращении.
+            Distribution of issued tokens by verified holder balances.<br>
+        Распределение выпущенных токенов по проверенным балансам держателей.<br><br>
+
+        Contract reserve is excluded from this chart.<br>
+        Резерв контракта не включён в диаграмму.<br><br>
+
+        Hover or tap a segment to view its balance and share.<br>
+        Наведите курсор или нажмите на сектор для просмотра баланса и доли.
     </p>
 
 </section>
@@ -1369,7 +1375,439 @@ footer {
     }
 
     /* RUGGED HOLDER STATISTICS ENGINE END */
+      /* RUGGED HOLDER CHART ENGINE START */
 
+    let holderChart = null;
+
+    function clearHolderChart() {
+
+        if (holderChart) {
+
+            holderChart.destroy();
+
+            holderChart = null;
+
+        }
+
+        const box =
+            document.getElementById("holderChartBox");
+
+        box.innerHTML = `
+            <div class="chart-placeholder">
+                WAITING FOR VERIFIED BLOCKCHAIN DATA<br>
+                ОЖИДАНИЕ ПРОВЕРЕННЫХ ДАННЫХ БЛОКЧЕЙНА
+            </div>
+        `;
+
+    }
+
+
+    function renderHolderChart(verification) {
+
+        if (!verification.valid) {
+
+            throw new Error(
+                "Unverified holder chart data"
+            );
+
+        }
+
+        const holders =
+            verification.holders;
+
+        const issuedSupply =
+            verification.issuedSupplyNano;
+
+        const top10 =
+            holders.slice(0, 10);
+
+        const otherBalance =
+            sumHolderBalances(
+                holders.slice(10)
+            );
+
+        const colors = [
+
+            "#ff3333",
+            "#00ff66",
+            "#3399ff",
+            "#ffcc00",
+            "#9933ff",
+            "#ff8800",
+            "#00cccc",
+            "#ff66aa",
+            "#6699ff",
+            "#99cc33"
+
+        ];
+
+        const entries = top10.map(
+            (holder, index) => ({
+
+                label:
+                    "#" + (index + 1) +
+                    " HOLDER / ДЕРЖАТЕЛЬ",
+
+                owner: holder.owner,
+
+                balanceNano:
+                    holder.balanceNano,
+
+                color: colors[index]
+
+            })
+        );
+
+        if (otherBalance > 0n) {
+
+            entries.push({
+
+                label:
+                    "OTHERS / ОСТАЛЬНЫЕ",
+
+                owner: null,
+
+                balanceNano: otherBalance,
+
+                color: "#777777"
+
+            });
+
+        }
+
+        const chartTotal = entries.reduce(
+
+            (sum, entry) =>
+                sum + entry.balanceNano,
+
+            0n
+
+        );
+
+        if (chartTotal !== issuedSupply) {
+
+            throw new Error(
+                "Holder chart balance mismatch"
+            );
+
+        }
+
+        clearHolderChart();
+
+        const box =
+            document.getElementById(
+                "holderChartBox"
+            );
+
+        if (issuedSupply === 0n) {
+
+            box.innerHTML = `
+                <div class="chart-placeholder">
+                    NO ISSUED TOKENS<br>
+                    НЕТ ВЫПУЩЕННЫХ ТОКЕНОВ
+                </div>
+            `;
+
+            return;
+
+        }
+
+        if (typeof Chart === "undefined") {
+
+            box.innerHTML = `
+                <div class="chart-placeholder">
+                    CHART UNAVAILABLE<br>
+                    ДИАГРАММА НЕДОСТУПНА
+                </div>
+            `;
+
+            console.warn(
+                "RUGGED HOLDER CHART LIBRARY UNAVAILABLE"
+            );
+
+            return;
+
+        }
+
+        const canvas =
+            document.createElement("canvas");
+
+        canvas.id = "holderDistributionCanvas";
+
+        canvas.setAttribute("role", "img");
+
+        canvas.setAttribute(
+            "aria-label",
+            "RUGGED holder distribution / " +
+            "Распределение токенов RUGGED"
+        );
+
+        box.replaceChildren(canvas);
+
+        const centerText = {
+
+            id: "ruggedHolderCenter",
+
+            afterDraw(chart) {
+
+                const meta =
+                    chart.getDatasetMeta(0);
+
+                if (!meta.data.length) return;
+
+                const arc = meta.data[0];
+
+                const x = arc.x;
+
+                const y = arc.y;
+
+                const ctx = chart.ctx;
+
+                ctx.save();
+
+                ctx.textAlign = "center";
+
+                ctx.textBaseline = "middle";
+
+                ctx.fillStyle = "#00ff66";
+
+                ctx.font = "bold 28px Arial";
+
+                ctx.fillText(
+                    holders.length.toString(),
+                    x,
+                    y - 17
+                );
+
+                ctx.fillStyle = "#ffffff";
+
+                ctx.font = "11px Arial";
+
+                ctx.fillText(
+                    "HOLDERS",
+                    x,
+                    y + 9
+                );
+
+                ctx.fillStyle = "#aaaaaa";
+
+                ctx.fillText(
+                    "ДЕРЖАТЕЛИ",
+                    x,
+                    y + 24
+                );
+
+                ctx.restore();
+
+            }
+
+        };
+
+        holderChart = new Chart(canvas, {
+
+            type: "doughnut",
+
+            data: {
+
+                labels: entries.map(
+                    entry => entry.label
+                ),
+
+                datasets: [{
+
+                    data: entries.map(
+                        entry =>
+                            Number(entry.balanceNano)
+                    ),
+
+                    backgroundColor: entries.map(
+                        entry => entry.color
+                    ),
+
+                    borderColor: "#080808",
+
+                    borderWidth: 2,
+
+                    hoverOffset: 8
+
+                }]
+
+            },
+
+            plugins: [centerText],
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                animation: false,
+
+                cutout: "68%",
+
+                layout: {
+
+                    padding: 10
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        position: "bottom",
+
+                        onClick: () => {},
+
+                        labels: {
+
+                            color: "#ffffff",
+
+                            boxWidth: 12,
+
+                            padding: 14,
+
+                            font: {
+
+                                size: 11
+
+                            },
+
+                            generateLabels(chart) {
+
+                                return entries.map(
+                                    (entry, index) => ({
+
+                                        text:
+                                            entry.label +
+                                            " — " +
+                                            formatHolderPercent(
+                                                entry.balanceNano,
+                                                issuedSupply
+                                            ),
+
+                                        fillStyle:
+                                            entry.color,
+
+                                        strokeStyle:
+                                            "#080808",
+
+                                        lineWidth: 1,
+
+                                        hidden: false,
+
+                                        index: index
+
+                                    })
+                                );
+
+                            }
+
+                        }
+
+                    },
+
+                    tooltip: {
+
+                        backgroundColor: "#111111",
+
+                        titleColor: "#ffffff",
+
+                        bodyColor: "#ffffff",
+
+                        borderColor: "#ff3333",
+
+                        borderWidth: 1,
+
+                        padding: 12,
+
+                        displayColors: true,
+
+                        callbacks: {
+
+                            label(context) {
+
+                                const entry =
+                                    entries[
+                                        context.dataIndex
+                                    ];
+
+                                return [
+
+                                    "RUGGED: " +
+                                    formatHolderNano(
+                                        entry.balanceNano
+                                    ),
+
+                                    "SHARE / ДОЛЯ: " +
+                                    formatHolderPercent(
+                                        entry.balanceNano,
+                                        issuedSupply
+                                    )
+
+                                ];
+
+                            },
+
+                            afterLabel(context) {
+
+                                const entry =
+                                    entries[
+                                        context.dataIndex
+                                    ];
+
+                                if (!entry.owner) {
+
+                                    return "";
+
+                                }
+
+                                return [
+
+                                    "WALLET / КОШЕЛЁК:",
+
+                                    entry.owner.slice(0, 18) +
+                                    "..." +
+                                    entry.owner.slice(-8)
+
+                                ];
+
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+        console.log(
+            "RUGGED HOLDER CHART VERIFICATION:",
+            {
+
+                holders: holders.length,
+
+                segments: entries.length,
+
+                chartTotalNano:
+                    chartTotal.toString(),
+
+                issuedSupplyNano:
+                    issuedSupply.toString(),
+
+                match:
+                    chartTotal === issuedSupply
+
+            }
+        );
+
+    }
+
+    /* RUGGED HOLDER CHART ENGINE END */
 
     /* RUGGED HOLDER DATA LOADER START */
 
@@ -1385,6 +1823,7 @@ footer {
 
         verificationIndicator.textContent = "PENDING";
         clearHolderStatistics();
+                clearHolderChart();
         refresh.disabled = true;
 
         try {
@@ -1596,7 +2035,7 @@ footer {
 
             }
             renderHolderStatistics(verification);
-
+            renderHolderChart(verification);
                      status.style.color = "#00ff66";
 
             status.textContent =
@@ -1620,7 +2059,7 @@ footer {
 
         } catch (error) {
             clearHolderStatistics();
-
+            clearHolderChart();
             if (
                 verificationIndicator.textContent !==
                 "MISMATCH"
