@@ -594,30 +594,7 @@ footer {
     <div id="roadmapDevelopmentList"
          class="roadmap-list">
 
-        <div class="roadmap-item development">
-
-            <div class="item-title">
-                ROADMAP
-            </div>
-
-            <div class="item-description">
-
-                Public project development roadmap.
-
-                <br>
-
-                Публичная дорожная карта
-                развития проекта.
-
-            </div>
-
-            <div class="item-status yellow">
-
-                ● IN DEVELOPMENT / В РАЗРАБОТКЕ
-
-            </div>
-
-        </div>
+       
 
     </div>
 
@@ -641,12 +618,7 @@ footer {
     <div id="roadmapPlannedList"
          class="roadmap-list">
 
-        <div class="placeholder">
-
-            DEVELOPMENT PLAN PENDING<br>
-            ПЛАН РАЗРАБОТКИ ГОТОВИТСЯ
-
-        </div>
+      
 
     </div>
 
@@ -668,34 +640,7 @@ footer {
     <div id="roadmapDexList"
          class="roadmap-list">
 
-        <div class="roadmap-item conditional">
-
-            <div class="item-title">
-
-                DEX MIGRATION /
-                ПЕРЕХОД НА DEX
-
-            </div>
-
-            <div class="item-description">
-
-                Migration depends on the applicable
-                smart contract conditions.
-
-                <br><br>
-
-                Переход зависит от выполнения
-                соответствующих условий смарт-контракта.
-
-            </div>
-
-            <div class="item-status gray">
-
-                ● CONDITIONAL / ЗАВИСИТ ОТ УСЛОВИЙ
-
-            </div>
-
-        </div>
+      
 
     </div>
 
@@ -1052,7 +997,155 @@ function renderCompletedModules() {
 renderCompletedModules();
 
 /* RUGGED COMPLETED MODULES END */
+/* RUGGED FUTURE MODULES START */
 
+const developmentModules = [
+
+    {
+        title: "7.15 — ROADMAP",
+        en: "Public project development roadmap and transparent development progress.",
+        ru: "Публичная дорожная карта проекта и прозрачное отображение прогресса разработки."
+    }
+
+];
+
+const plannedModules = [
+
+    {
+        title: "7.16 — CHANGELOG",
+        en: "Public history of website updates, improvements and new features.",
+        ru: "Публичная история обновлений сайта, улучшений и новых функций."
+    },
+
+    {
+        title: "7.17 — FAQ",
+        en: "Frequently asked questions about RUGGED, tokenomics, Bonding Curve and project tools.",
+        ru: "Ответы на частые вопросы о RUGGED, токеномике, Bonding Curve и инструментах проекта."
+    },
+
+    {
+        title: "7.18 — LANGUAGE SWITCH",
+        en: "English and Russian language switching across the website.",
+        ru: "Переключение английского и русского языка на страницах сайта."
+    }
+
+];
+
+const conditionalModules = [
+
+    {
+        title: "DEX MIGRATION / ПЕРЕХОД НА DEX",
+        en: "Migration depends on the applicable smart contract conditions.",
+        ru: "Переход зависит от выполнения соответствующих условий смарт-контракта."
+    },
+
+    {
+        title: "7.19 — DEX CALCULATOR",
+        en: "Development of a DEX-based calculator after confirmed migration and availability of verified liquidity data.",
+        ru: "Разработка калькулятора DEX после подтверждённого перехода и появления проверяемых данных ликвидности."
+    }
+
+];
+
+function renderRoadmapModules(
+    modules,
+    containerId,
+    counterId,
+    statusClass,
+    colorClass,
+    statusText
+) {
+
+    const container = document.getElementById(
+        containerId
+    );
+
+    container.replaceChildren();
+
+    modules.forEach(module => {
+
+        const card = document.createElement("article");
+
+        card.className =
+            "roadmap-item " + statusClass;
+
+        const title = document.createElement("div");
+
+        title.className = "item-title";
+
+        title.textContent = module.title;
+
+        const description = document.createElement("div");
+
+        description.className = "item-description";
+
+        description.append(
+            module.en,
+            document.createElement("br"),
+            module.ru
+        );
+
+        const status = document.createElement("div");
+
+        status.className =
+            "item-status " + colorClass;
+
+        status.textContent = statusText;
+
+        card.append(
+            title,
+            description,
+            status
+        );
+
+        container.appendChild(card);
+
+    });
+
+    document.getElementById(
+        counterId
+    ).textContent = modules.length;
+
+}
+
+renderRoadmapModules(
+    developmentModules,
+    "roadmapDevelopmentList",
+    "roadmapDevelopment",
+    "development",
+    "yellow",
+    "● IN DEVELOPMENT / В РАЗРАБОТКЕ"
+);
+
+renderRoadmapModules(
+    plannedModules,
+    "roadmapPlannedList",
+    "roadmapPlanned",
+    "planned",
+    "blue",
+    "● PLANNED / ЗАПЛАНИРОВАНО"
+);
+
+renderRoadmapModules(
+    conditionalModules,
+    "roadmapDexList",
+    "roadmapConditional",
+    "conditional",
+    "gray",
+    "● CONDITIONAL / ЗАВИСИТ ОТ УСЛОВИЙ"
+);
+
+console.info(
+    "RUGGED ROADMAP MODULE STATISTICS:",
+    {
+        completed: completedModules.length,
+        development: developmentModules.length,
+        planned: plannedModules.length,
+        conditional: conditionalModules.length
+    }
+);
+
+/* RUGGED FUTURE MODULES END */
 console.info(
     "RUGGED ROADMAP INTERFACE v1.0 READY"
 );
