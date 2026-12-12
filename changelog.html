@@ -470,6 +470,240 @@ footer {
 </footer>
 
 </div>
+<!-- RUGGED CHANGELOG DATABASE START -->
 
+<script>
+
+const RUGGED_CHANGELOG = [
+
+    {
+        id: "roadmap",
+        module: "ROADMAP",
+        version: "1.0",
+        date: "2026-12-11",
+        category: "COMPLETED",
+        completed: true,
+        page: "roadmap.html",
+        en: "Public development roadmap with automatic progress calculation and DEX migration checklist.",
+        ru: "Публичная дорожная карта с автоматическим расчётом прогресса и условиями перехода на DEX."
+    },
+
+    {
+        id: "holder-distribution",
+        module: "HOLDER DISTRIBUTION",
+        version: "1.0",
+        date: "2026-12-11",
+        category: "COMPLETED",
+        completed: true,
+        page: "holder-distribution.html",
+        en: "Blockchain holder statistics, token distribution chart and balance verification.",
+        ru: "Статистика держателей, график распределения токенов и проверка балансов."
+    },
+
+    {
+        id: "trading-volume",
+        module: "TRADING VOLUME",
+        version: "1.0",
+        date: "2026-12-10",
+        category: "COMPLETED",
+        completed: true,
+        page: "trading-volume.html",
+        en: "Trading volume, fees, TON flow and historical volume charts.",
+        ru: "Объём торгов, комиссии, движение TON и исторические графики объёма."
+    },
+
+    {
+        id: "price-history",
+        module: "PRICE HISTORY",
+        version: "1.0",
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "price-history.html",
+        en: "Historical trade prices and Bonding Curve price analysis.",
+        ru: "История цен сделок и анализ изменения цены Bonding Curve."
+    },
+
+    {
+        id: "trade-history",
+        module: "TRADE HISTORY",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "trade-history.html",
+        en: "Blockchain transaction history with BUY and SELL records.",
+        ru: "История транзакций блокчейна с операциями покупки и продажи."
+    },
+
+    {
+        id: "transparency",
+        module: "TRANSPARENCY",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "transparency.html",
+        en: "Public contract information and blockchain verification resources.",
+        ru: "Публичная информация о контракте и инструменты проверки блокчейна."
+    },
+
+    {
+        id: "tokenomics",
+        module: "TOKENOMICS",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "tokenomics.html",
+        en: "Token supply, allocation and distribution information.",
+        ru: "Информация об эмиссии и распределении токенов."
+    },
+
+    {
+        id: "rugged-scenario",
+        module: "RUGGED SCENARIO",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "rugged-scenario.html",
+        en: "Mathematical scenarios for RUGGED.",
+        ru: "Математическое моделирование сценариев RUGGED."
+    },
+
+    {
+        id: "btc-average",
+        module: "BTC AVERAGE",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "btc-average.html",
+        en: "Mathematical analysis of average historical Bitcoin drawdowns.",
+        ru: "Математический анализ средних исторических падений Bitcoin."
+    },
+
+    {
+        id: "btc-drawdown",
+        module: "BTC DRAWDOWN",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "btc-drawdown.html",
+        en: "Historical Bitcoin drawdown analysis.",
+        ru: "Анализ исторических падений Bitcoin."
+    },
+
+    {
+        id: "btc-cycles",
+        module: "BTC CYCLES",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "btc-cycles.html",
+        en: "Historical Bitcoin market cycle analysis.",
+        ru: "Анализ исторических рыночных циклов Bitcoin."
+    },
+
+    {
+        id: "laboratory",
+        module: "LABORATORY",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "laboratory.html",
+        en: "Research laboratory with mathematical and analytical tools.",
+        ru: "Исследовательская лаборатория с математическими и аналитическими инструментами."
+    },
+
+    {
+        id: "simulator",
+        module: "SCENARIO SIMULATOR",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "simulator.html",
+        en: "Interactive simulation of BUY and SELL scenarios.",
+        ru: "Интерактивное моделирование сценариев покупки и продажи."
+    },
+
+    {
+        id: "calculator",
+        module: "CALCULATOR",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "calculator-v2.html",
+        en: "Token purchase and sale calculation tools.",
+        ru: "Инструменты расчёта покупки и продажи токенов."
+    },
+
+    {
+        id: "bonding-curve",
+        module: "BONDING CURVE",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "bonding-curve.html",
+        en: "Interactive Bonding Curve and blockchain parameters.",
+        ru: "Интерактивная Bonding Curve и параметры блокчейна."
+    },
+
+    {
+        id: "market",
+        module: "MARKET",
+        version: null,
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "market.html",
+        en: "Market monitoring and DEX status information.",
+        ru: "Мониторинг рынка и информация о состоянии DEX."
+    },
+
+    {
+        id: "live-statistics",
+        module: "LIVE STATISTICS",
+        version: "1.0",
+        date: null,
+        category: "COMPLETED",
+        completed: true,
+        page: "index.html",
+        en: "Live blockchain statistics and automatic data refresh.",
+        ru: "Актуальная статистика блокчейна и автоматическое обновление данных."
+    }
+
+];
+
+console.log(
+    "RUGGED CHANGELOG DATABASE:",
+    RUGGED_CHANGELOG
+);
+
+console.log(
+    "RUGGED CHANGELOG TOTAL RECORDS:",
+    RUGGED_CHANGELOG.length
+);
+
+console.table(
+    RUGGED_CHANGELOG.map(item => ({
+        module: item.module,
+        version: item.version,
+        date: item.date,
+        category: item.category,
+        completed: item.completed
+    }))
+);
+
+</script>
+
+<!-- RUGGED CHANGELOG DATABASE END -->
 </body>
 </html>
