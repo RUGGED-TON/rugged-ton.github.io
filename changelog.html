@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>RUGGED — CHANGELOG</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 15px;
+    background: #080808;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+h1 {
+    color: #ff3333;
+    margin-bottom: 10px;
+}
+
+h2 {
+    color: #ff3333;
+    font-size: 21px;
+}
+
+.subtitle {
+    color: #aaaaaa;
+    line-height: 1.6;
+}
+
+a {
+    display: inline-block;
+    padding: 15px 25px;
+    margin: 10px;
+    background: #cc0000;
+    color: #ffffff;
+    text-decoration: none;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: all .2s ease;
+}
+
+a:hover {
+    background: #003319;
+    color: #00ff66;
+    border-color: #00ff66;
+    box-shadow: 0 0 12px rgba(0,255,102,.35);
+}
+
+a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.section {
+    background: #111111;
+    border: 1px solid #333333;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.status {
+    color: #ffcc00;
+    font-weight: bold;
+    line-height: 1.6;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.card {
+    background: #171717;
+    border: 1px solid #333333;
+    border-radius: 10px;
+    padding: 18px 10px;
+    min-width: 0;
+}
+
+.label {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.value {
+    margin-top: 12px;
+    font-size: 24px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.green {
+    color: #00ff66;
+}
+
+.yellow {
+    color: #ffcc00;
+}
+
+.blue {
+    color: #3399ff;
+}
+
+.red {
+    color: #ff3333;
+}
+
+.purple {
+    color: #bb77ff;
+}
+
+.gray {
+    color: #aaaaaa;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.badge {
+    background: #171717;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notice {
+    color: #aaaaaa;
+    line-height: 1.7;
+}
+
+.methodology {
+    text-align: left;
+    line-height: 1.7;
+    color: #cccccc;
+}
+
+.warning {
+    color: #ffcc00;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+footer {
+    color: #777777;
+    font-size: 13px;
+    line-height: 1.8;
+    padding: 20px 0;
+}
+
+@media (max-width: 600px) {
+
+    body {
+        padding: 10px;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+
+    h2 {
+        font-size: 18px;
+    }
+
+    .section {
+        padding: 15px 10px;
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .value {
+        font-size: 20px;
+    }
+
+    .label {
+        font-size: 11px;
+    }
+
+    .badge {
+        font-size: 11px;
+    }
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>RUGGED — CHANGELOG</h1>
+
+<div class="subtitle">
+    PUBLIC DEVELOPMENT HISTORY<br>
+    ПУБЛИЧНАЯ ИСТОРИЯ РАЗРАБОТКИ
+</div>
+
+<a href="index.html">
+    ← DASHBOARD / НА ГЛАВНУЮ
+</a>
+
+<!-- DEVELOPMENT STATUS -->
+
+<section class="section">
+
+<h2>
+    DEVELOPMENT STATUS<br>
+    СТАТУС РАЗРАБОТКИ
+</h2>
+
+<div class="status">
+    UNDER DEVELOPMENT<br>
+    В РАЗРАБОТКЕ
+</div>
+
+</section>
+
+<!-- CHANGELOG STATISTICS -->
+
+<section class="section">
+
+<h2>
+    CHANGELOG STATISTICS<br>
+    СТАТИСТИКА ОБНОВЛЕНИЙ
+</h2>
+
+<div class="grid">
+
+    <div class="card">
+        <div class="label">
+            COMPLETED MODULES<br>
+            ЗАВЕРШЁННЫЕ МОДУЛИ
+        </div>
+        <div class="value green" id="completedModules">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            TOTAL UPDATES<br>
+            ВСЕГО ОБНОВЛЕНИЙ
+        </div>
+        <div class="value blue" id="totalUpdates">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            LATEST UPDATE<br>
+            ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ
+        </div>
+        <div class="value yellow" id="latestUpdate">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            NEW FEATURES<br>
+            НОВЫЕ ФУНКЦИИ
+        </div>
+        <div class="value blue" id="newFeatures">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            IMPROVEMENTS<br>
+            УЛУЧШЕНИЯ
+        </div>
+        <div class="value yellow" id="improvements">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            BUG FIXES<br>
+            ИСПРАВЛЕНИЯ
+        </div>
+        <div class="value red" id="bugFixes">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            SECURITY UPDATES<br>
+            ОБНОВЛЕНИЯ БЕЗОПАСНОСТИ
+        </div>
+        <div class="value purple" id="securityUpdates">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            VERIFICATION<br>
+            ПРОВЕРКИ
+        </div>
+        <div class="value green" id="verificationUpdates">
+            —
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="label">
+            CHANGELOG VERSION<br>
+            ВЕРСИЯ CHANGELOG
+        </div>
+        <div class="value gray">
+            v1.0 DEV
+        </div>
+    </div>
+
+</div>
+
+</section>
+
+<!-- UPDATE CATEGORIES -->
+
+<section class="section">
+
+<h2>
+    UPDATE CATEGORIES<br>
+    КАТЕГОРИИ ОБНОВЛЕНИЙ
+</h2>
+
+<div class="legend">
+
+    <span class="badge green">
+        COMPLETED / ЗАВЕРШЕНО
+    </span>
+
+    <span class="badge blue">
+        FEATURE / НОВАЯ ФУНКЦИЯ
+    </span>
+
+    <span class="badge yellow">
+        IMPROVEMENT / УЛУЧШЕНИЕ
+    </span>
+
+    <span class="badge red">
+        BUG FIX / ИСПРАВЛЕНИЕ
+    </span>
+
+    <span class="badge purple">
+        SECURITY / БЕЗОПАСНОСТЬ
+    </span>
+
+    <span class="badge green">
+        VERIFICATION / ПРОВЕРКА
+    </span>
+
+    <span class="badge gray">
+        INFORMATION / ИНФОРМАЦИЯ
+    </span>
+
+</div>
+
+</section>
+
+<!-- VERSION HISTORY -->
+
+<section class="section">
+
+<h2>
+    VERSION HISTORY<br>
+    ИСТОРИЯ ВЕРСИЙ
+</h2>
+
+<div id="changelogHistory">
+
+    <p class="notice">
+        Development history is being prepared.<br>
+        История разработки подготавливается.
+    </p>
+
+</div>
+
+</section>
+
+<!-- METHODOLOGY -->
+
+<section class="section">
+
+<h2>
+    METHODOLOGY<br>
+    МЕТОДОЛОГИЯ
+</h2>
+
+<div class="methodology">
+
+<p>
+    Only documented development updates are published.<br>
+    Публикуются только документированные обновления.
+</p>
+
+<p>
+    Unconfirmed dates and versions are not invented.<br>
+    Неподтверждённые даты и версии не выдумываются.
+</p>
+
+<p>
+    Updates are displayed in reverse chronological order.<br>
+    Последние обновления отображаются первыми.
+</p>
+
+<p>
+    The changelog is updated manually after development milestones.<br>
+    История обновляется вручную после завершения этапов разработки.
+</p>
+
+<p>
+    Functional testing is not an independent security audit.<br>
+    Функциональное тестирование не является независимым аудитом безопасности.
+</p>
+
+</div>
+
+<p class="warning">
+    Development progress does not guarantee token performance.<br>
+    Прогресс разработки не гарантирует доходность токена.
+</p>
+
+</section>
+
+<a href="index.html">
+    ← DASHBOARD / НА ГЛАВНУЮ
+</a>
+
+<footer>
+
+    RUGGED CHANGELOG v1.0 DEV<br><br>
+
+    TRUST NOBODY. VERIFY EVERYTHING.<br>
+
+    НИКОМУ НЕ ВЕРЬ. ПРОВЕРЯЙ ВСЁ.
+
+</footer>
+
+</div>
+
+</body>
+</html>
