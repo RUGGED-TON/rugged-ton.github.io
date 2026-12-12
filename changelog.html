@@ -713,7 +713,80 @@ console.table(
         completed: item.completed
     }))
 );
+// RUGGED CHANGELOG STATISTICS START
 
+function renderChangelogStatistics() {
+
+    const records = RUGGED_CHANGELOG;
+
+    const completedModules = new Set(
+        records
+            .filter(item => item.completed === true)
+            .map(item => item.module)
+    ).size;
+
+    const confirmedDates = records
+        .map(item => item.date)
+        .filter(date =>
+            typeof date === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(date)
+        )
+        .sort();
+
+    const latestUpdate =
+        confirmedDates.length > 0
+            ? confirmedDates[confirmedDates.length - 1]
+            : "—";
+
+    const countCategory = category =>
+        records.filter(
+            item => item.category === category
+        ).length;
+
+    const statistics = {
+
+        completedModules: completedModules,
+
+        totalUpdates: records.length,
+
+        latestUpdate: latestUpdate,
+
+        newFeatures: countCategory("FEATURE"),
+
+        improvements: countCategory("IMPROVEMENT"),
+
+        bugFixes: countCategory("BUG FIX"),
+
+        securityUpdates: countCategory("SECURITY"),
+
+        verificationUpdates: countCategory("VERIFICATION")
+
+    };
+
+    Object.entries(statistics).forEach(
+        ([id, value]) => {
+
+            const element = document.getElementById(id);
+
+            if (element) {
+                element.textContent = value;
+            }
+
+        }
+    );
+
+    console.log(
+        "RUGGED CHANGELOG STATISTICS:",
+        statistics
+    );
+
+    console.table(statistics);
+
+}
+
+renderChangelogStatistics();
+
+// RUGGED CHANGELOG STATISTICS END
 </script>
 
 <!-- RUGGED CHANGELOG DATABASE END -->
