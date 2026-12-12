@@ -206,7 +206,76 @@ footer {
     }
 
 }
+/* RUGGED CHANGELOG HISTORY DESIGN START */
 
+.historyCard {
+    background: #171717;
+    border: 1px solid #333333;
+    border-left: 4px solid #ff3333;
+    border-radius: 10px;
+    padding: 20px;
+    margin: 15px 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.historyTitle {
+    color: #ff3333;
+    font-size: 20px;
+    margin: 0 0 15px;
+}
+
+.historyMeta {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.historyBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.historyDescription {
+    color: #cccccc;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.historyLink {
+    margin: 10px 0 0;
+    padding: 12px 20px;
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 600px) {
+
+    .historyCard {
+        padding: 15px;
+    }
+
+    .historyTitle {
+        font-size: 17px;
+    }
+
+    .historyMeta {
+        font-size: 11px;
+    }
+
+    .historyDescription {
+        font-size: 13px;
+    }
+
+    .historyLink {
+        display: block;
+    }
+
+}
+
+/* RUGGED CHANGELOG HISTORY DESIGN END */
 </style>
 
 </head>
@@ -787,6 +856,193 @@ function renderChangelogStatistics() {
 renderChangelogStatistics();
 
 // RUGGED CHANGELOG STATISTICS END
+   // RUGGED CHANGELOG HISTORY START
+
+function renderChangelogHistory() {
+
+    const container =
+        document.getElementById("changelogHistory");
+
+    if (!container) return;
+
+    const categories = {
+
+        "COMPLETED": ["green", "ЗАВЕРШЕНО"],
+
+        "FEATURE": ["blue", "НОВАЯ ФУНКЦИЯ"],
+
+        "IMPROVEMENT": ["yellow", "УЛУЧШЕНИЕ"],
+
+        "BUG FIX": ["red", "ИСПРАВЛЕНИЕ"],
+
+        "SECURITY": ["purple", "БЕЗОПАСНОСТЬ"],
+
+        "VERIFICATION": ["green", "ПРОВЕРКА"],
+
+        "INFORMATION": ["gray", "ИНФОРМАЦИЯ"]
+
+    };
+
+    const records = [...RUGGED_CHANGELOG].sort(
+        (a, b) =>
+            (b.date || "").localeCompare(a.date || "")
+    );
+
+    container.replaceChildren();
+
+    function addElement(parent, tag, className, text) {
+
+        const element = document.createElement(tag);
+
+        element.className = className;
+
+        element.textContent = text;
+
+        parent.appendChild(element);
+
+        return element;
+
+    }
+
+    records.forEach(item => {
+
+        const card = document.createElement("article");
+
+        card.className = "historyCard";
+
+        const category =
+            categories[item.category] ||
+            categories.INFORMATION;
+
+        addElement(
+            card,
+            "h3",
+            "historyTitle",
+            item.module
+        );
+
+        addElement(
+            card,
+            "div",
+            "historyMeta",
+            item.version
+                ? "VERSION / ВЕРСИЯ: v" + item.version
+                : "VERSION / ВЕРСИЯ: NOT CONFIRMED / НЕ ПОДТВЕРЖДЕНА"
+        );
+
+        addElement(
+            card,
+            "div",
+            "historyMeta",
+            item.date
+                ? "DATE / ДАТА: " + item.date
+                : "DATE / ДАТА: NOT CONFIRMED / НЕ ПОДТВЕРЖДЕНА"
+        );
+
+        const badges = document.createElement("div");
+
+        badges.className = "historyBadges";
+
+        addElement(
+            badges,
+            "span",
+            "badge " + category[0],
+            item.category + " / " + category[1]
+        );
+
+        if (item.completed && item.category !== "COMPLETED") {
+
+            addElement(
+                badges,
+                "span",
+                "badge green",
+                "COMPLETED / ЗАВЕРШЕНО"
+            );
+
+        }
+
+        card.appendChild(badges);
+
+        addElement(
+            card,
+            "p",
+            "historyDescription",
+            item.en
+        );
+
+        addElement(
+            card,
+            "p",
+            "historyDescription",
+            item.ru
+        );
+
+        if (typeof item.page === "string") {
+
+            try {
+
+                const url = new URL(
+                    item.page,
+                    window.location.href
+                );
+
+                const internal =
+                    url.origin === window.location.origin &&
+                    url.protocol === "https:";
+
+                const external =
+                    url.protocol === "https:" &&
+                    url.hostname === "github.com" &&
+                    url.pathname.startsWith(
+                        "/RUGGED-TON/rugged-ton.github.io/"
+                    );
+
+                if (internal || external) {
+
+                    const link = addElement(
+                        card,
+                        "a",
+                        "historyLink",
+                        "VIEW / ОТКРЫТЬ"
+                    );
+
+                    link.href = url.href;
+
+                    if (external) {
+
+                        link.target = "_blank";
+
+                        link.rel = "noopener noreferrer";
+
+                    }
+
+                }
+
+            } catch (error) {
+
+                console.warn(
+                    "RUGGED CHANGELOG INVALID LINK:",
+                    item.id
+                );
+
+            }
+
+        }
+
+        container.appendChild(card);
+
+    });
+
+    console.log(
+        "RUGGED CHANGELOG HISTORY RENDERED:",
+        records.length
+    );
+
+}
+
+renderChangelogHistory();
+
+// RUGGED CHANGELOG HISTORY END 
 </script>
 
 <!-- RUGGED CHANGELOG DATABASE END -->
